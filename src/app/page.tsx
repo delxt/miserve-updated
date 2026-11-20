@@ -1,84 +1,88 @@
-import Link from "next/link";
-import { redirect } from "next/navigation";
-import {
-  ClipboardListIcon,
-  CpuIcon,
-  KeyRoundIcon,
-  MonitorSmartphoneIcon,
-  PrinterIcon,
-  WifiIcon,
-} from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
-import { Logo } from "@/components/logo";
-import { Button } from "@/components/ui/button";
+import { activeCategories, activeDepartments } from "@/lib/queries";
+import { activeFaqs, activeTeam, galleryWithPhotos, getSettings, landingStats } from "@/lib/public-content";
+import { PUBLIC_LIMITS } from "@/lib/uploads";
 import { Card, CardContent } from "@/components/ui/card";
-
-const SERVICES = [
-  { icon: CpuIcon, title: "Hardware", text: "Computer, monitor, keyboard or UPS problems." },
-  { icon: MonitorSmartphoneIcon, title: "Software", text: "Install, update or fix programs and systems." },
-  { icon: WifiIcon, title: "Network & Internet", text: "No connection, slow Wi-Fi, LAN or access point issues." },
-  { icon: KeyRoundIcon, title: "Accounts", text: "Password resets, school email and portal access." },
-  { icon: PrinterIcon, title: "Printers", text: "Printer setup, sharing, jams and toner." },
-  { icon: ClipboardListIcon, title: "Track your request", text: "See status updates and talk with MIS staff." },
-];
+import { Faq } from "@/components/landing/faq";
+import { Gallery } from "@/components/landing/gallery";
+import { Hero } from "@/components/landing/hero";
+import { LandingMotion } from "@/components/landing/motion";
+import { RequestForm } from "@/components/landing/request-form";
+import { Assistance, SectionTitle, Services, Team } from "@/components/landing/sections";
+import { SiteFooter } from "@/components/landing/site-footer";
+import { SiteHeader } from "@/components/landing/site-header";
 
 export default async function Home() {
-  if (await getCurrentUser()) redirect("/dashboard");
+  const [user, stats, categories, departments, team, faqs, albums, settings] = await Promise.all([
+    getCurrentUser(),
+    landingStats(),
+    activeCategories(),
+    activeDepartments(),
+    activeTeam(),
+    activeFaqs(),
+    galleryWithPhotos(),
+    getSettings(),
+  ]);
+
   return (
-    <div className="flex min-h-screen flex-col bg-background">
-      <header className="border-b">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
-          <Logo />
-          <div className="flex gap-2">
-            <Button variant="ghost" asChild>
-              <Link href="/login">Sign in</Link>
-            </Button>
-            <Button asChild>
-              <Link href="/register">Create account</Link>
-            </Button>
-          </div>
-        </div>
-      </header>
-      <main className="flex-1">
-        <section className="mx-auto max-w-6xl px-4 py-16 sm:py-24">
-          <p className="text-sm font-medium text-primary">Management Information Systems Office</p>
-          <h1 className="mt-3 max-w-2xl text-4xl font-semibold tracking-tight sm:text-5xl">
-            Need help with a computer, network or account?
-          </h1>
-          <p className="mt-4 max-w-xl text-lg text-muted-foreground">
-            Send a support request to the MIS office, then follow its progress until it is fixed. Students, faculty and
-            staff are welcome.
-          </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Button size="lg" asChild>
-              <Link href="/login">Request MIS Support</Link>
-            </Button>
-            <Button size="lg" variant="outline" asChild>
-              <Link href="/register">I don&apos;t have an account yet</Link>
-            </Button>
-          </div>
-        </section>
-        <section className="border-t bg-muted/40">
-          <div className="mx-auto grid max-w-6xl gap-4 px-4 py-12 sm:grid-cols-2 lg:grid-cols-3">
-            {SERVICES.map((s) => (
-              <Card key={s.title} className="shadow-none">
-                <CardContent className="flex gap-4">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                    <s.icon className="size-5" />
-                  </span>
-                  <div>
-                    <p className="font-medium">{s.title}</p>
-                    <p className="text-sm text-muted-foreground">{s.text}</p>
-                  </div>
+    <div className="flex min-h-screen flex-col bg-white">
+      <noscript>
+        <style>{`.hero-item{opacity:1!important;transform:none!important}`}</style>
+      </noscript>
+      <SiteHeader signedIn={!!user} />
+      <LandingMotion>
+        <main>
+          <Hero stats={stats} />
+
+          <section id="request" className="bg-brand-50/40 py-20">
+            <div className="mx-auto max-w-5xl px-4">
+              <SectionTitle
+                title="Submit a Support Request"
+                sub="No account needed. Fill in the form and you'll get a ticket number you can use to follow your request."
+              />
+              <Card data-reveal className="border-brand-100 shadow-xl shadow-brand-700/5">
+                <CardContent className="p-5 sm:p-8">
+                  <RequestForm
+                    categories={categories}
+                    departments={departments}
+                    maxFiles={PUBLIC_LIMITS.maxFiles}
+                    maxMb={PUBLIC_LIMITS.maxBytes / 1024 / 1024}
+                  />
                 </CardContent>
               </Card>
-            ))}
-          </div>
-        </section>
-      </main>
-      <footer className="border-t py-6 text-center text-xs text-muted-foreground">
-        MIServe · MIS Office support request system
-      </footer>
+            </div>
+          </section>
+
+          {albums.length > 0 && (
+            <section id="gallery" className="bg-white py-20">
+              <div className="mx-auto max-w-6xl px-4">
+                <SectionTitle
+                  title="Training Gallery"
+                  sub="Explore our conducted IT training sessions and workshops. Click on any album to view the photos."
+                />
+                <Gallery albums={albums} />
+              </div>
+            </section>
+          )}
+
+          <Services />
+          <Team members={team} />
+
+          {faqs.length > 0 && (
+            <section id="faq" className="bg-white py-20">
+              <div className="mx-auto max-w-3xl px-4">
+                <SectionTitle title="Frequently Asked Questions" />
+                <div data-reveal>
+                  <Faq items={faqs} />
+                </div>
+              </div>
+            </section>
+          )}
+
+          <Assistance email={settings.contactEmail} />
+        </main>
+      </LandingMotion>
+      <SiteFooter settings={settings} />
     </div>
   );
 }

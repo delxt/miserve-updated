@@ -78,10 +78,18 @@ export const tickets = pgTable(
   "tickets",
   {
     id: serial("id").primaryKey(),
+    // Ticket number shown to people, e.g. 03032026-7755 (MMDDYYYY-####)
     code: text("code").unique(),
-    requesterId: uuid("requester_id")
-      .notNull()
-      .references(() => users.id),
+    // Set for requests filed by a signed-in account; null for public (no-account) requests.
+    requesterId: uuid("requester_id").references(() => users.id),
+    // Requester details typed into the public form (also copied for account requests).
+    requesterName: text("requester_name"),
+    requesterEmail: text("requester_email"),
+    requesterPhone: text("requester_phone"),
+    requesterType: requesterType("requester_type"),
+    requesterIdNumber: text("requester_id_number"),
+    // when the requester agreed to the data privacy notice (RA 10173)
+    consentAt: timestamp("consent_at", { withTimezone: true }),
     departmentId: integer("department_id").references(() => departments.id),
     categoryId: integer("category_id")
       .notNull()
@@ -114,9 +122,9 @@ export const ticketEvents = pgTable(
     ticketId: integer("ticket_id")
       .notNull()
       .references(() => tickets.id, { onDelete: "cascade" }),
-    actorId: uuid("actor_id")
-      .notNull()
-      .references(() => users.id),
+    // null when the public requester acted through their tracking link
+    actorId: uuid("actor_id").references(() => users.id),
+    actorName: text("actor_name"),
     type: eventType("type").notNull(),
     body: text("body"),
     fromStatus: ticketStatus("from_status"),
@@ -135,9 +143,8 @@ export const attachments = pgTable(
     ticketId: integer("ticket_id")
       .notNull()
       .references(() => tickets.id, { onDelete: "cascade" }),
-    uploaderId: uuid("uploader_id")
-      .notNull()
-      .references(() => users.id),
+    uploaderId: uuid("uploader_id").references(() => users.id),
+    uploaderName: text("uploader_name"),
     fileName: text("file_name").notNull(),
     mimeType: text("mime_type").notNull(),
     size: integer("size").notNull(),
@@ -146,6 +153,53 @@ export const attachments = pgTable(
   },
   (t) => [index("attachments_ticket_idx").on(t.ticketId)],
 );
+
+// ---- Landing page content (managed by admins) ----
+
+export const teamMembers = pgTable("team_members", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  position: text("position").notNull(),
+  photoPath: text("photo_path"),
+  sortOrder: integer("sort_order").notNull().default(0),
+  active: boolean("active").notNull().default(true),
+});
+
+export const faqs = pgTable("faqs", {
+  id: serial("id").primaryKey(),
+  question: text("question").notNull(),
+  answer: text("answer").notNull(),
+  sortOrder: integer("sort_order").notNull().default(0),
+  active: boolean("active").notNull().default(true),
+});
+
+export const galleryAlbums = pgTable("gallery_albums", {
+  id: serial("id").primaryKey(),
+  title: text("title").notNull(),
+  description: text("description"),
+  heldOn: text("held_on"),
+  active: boolean("active").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const galleryPhotos = pgTable(
+  "gallery_photos",
+  {
+    id: serial("id").primaryKey(),
+    albumId: integer("album_id")
+      .notNull()
+      .references(() => galleryAlbums.id, { onDelete: "cascade" }),
+    path: text("path").notNull(),
+    caption: text("caption"),
+    sortOrder: integer("sort_order").notNull().default(0),
+  },
+  (t) => [index("gallery_photos_album_idx").on(t.albumId)],
+);
+
+export const siteSettings = pgTable("site_settings", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
+});
 
 export type User = typeof users.$inferSelect;
 export type Ticket = typeof tickets.$inferSelect;

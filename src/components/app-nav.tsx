@@ -6,6 +6,7 @@ import {
   BarChart3Icon,
   Building2Icon,
   FolderTreeIcon,
+  GlobeIcon,
   InboxIcon,
   LayoutDashboardIcon,
   ListChecksIcon,
@@ -30,6 +31,7 @@ const SECTIONS: { title?: string; roles?: Role[]; items: Item[] }[] = [
         href: "/requests?scope=mine",
         label: "My Requests",
         icon: InboxIcon,
+        roles: ["requester"],
         match: (p, s) => p === "/requests" && (s.get("scope") === "mine" || !s.get("scope")),
       },
     ],
@@ -54,6 +56,7 @@ const SECTIONS: { title?: string; roles?: Role[]; items: Item[] }[] = [
       { href: "/admin/users", label: "Users", icon: UsersIcon },
       { href: "/admin/departments", label: "Offices", icon: Building2Icon },
       { href: "/admin/categories", label: "Categories", icon: FolderTreeIcon },
+      { href: "/admin/site", label: "Landing page", icon: GlobeIcon },
     ],
   },
   { items: [{ href: "/profile", label: "My Profile", icon: UserCogIcon }] },
@@ -71,7 +74,7 @@ function NavLinks({ role, onNavigate }: { role: Role; onNavigate?: () => void })
               {section.title}
             </p>
           )}
-          {section.items.map((item) => {
+          {section.items.filter((item) => !item.roles || item.roles.includes(role)).map((item) => {
             const active = item.match
               ? item.match(pathname, search)
               : pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href + "/"));

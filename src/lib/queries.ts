@@ -1,4 +1,4 @@
-import "server-only";
+﻿import "server-only";
 import { and, asc, count, desc, eq, gte, ilike, inArray, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db, schema } from "@/db";
@@ -6,7 +6,6 @@ import type { CurrentUser } from "./auth";
 import { OPEN_STATUSES, STATUSES, isStaff, type Status } from "./workflow";
 
 const { tickets, users, categories, departments, ticketEvents, attachments } = schema;
-const requester = alias(users, "requester");
 const assignee = alias(users, "assignee");
 
 export const PAGE_SIZE = 20;
@@ -40,7 +39,7 @@ export async function listTickets(user: CurrentUser, f: TicketFilters) {
   if (f.departmentId) conds.push(eq(tickets.departmentId, f.departmentId));
   if (f.q) {
     const like = `%${f.q.replace(/[%_\\]/g, "\\$&")}%`;
-    conds.push(or(ilike(tickets.code, like), ilike(tickets.subject, like), ilike(requester.fullName, like)));
+    conds.push(or(ilike(tickets.code, like), ilike(tickets.subject, like), ilike(tickets.requesterName, like), ilike(tickets.requesterEmail, like)));
   }
   const where = and(...conds);
   const page = Math.max(1, f.page ?? 1);
@@ -57,11 +56,10 @@ export async function listTickets(user: CurrentUser, f: TicketFilters) {
         updatedAt: tickets.updatedAt,
         category: categories.name,
         department: departments.name,
-        requesterName: requester.fullName,
+        requesterName: tickets.requesterName,
         assigneeName: assignee.fullName,
       })
       .from(tickets)
-      .innerJoin(requester, eq(tickets.requesterId, requester.id))
       .leftJoin(assignee, eq(tickets.assignedToId, assignee.id))
       .innerJoin(categories, eq(tickets.categoryId, categories.id))
       .leftJoin(departments, eq(tickets.departmentId, departments.id))
@@ -72,7 +70,6 @@ export async function listTickets(user: CurrentUser, f: TicketFilters) {
     db
       .select({ n: count() })
       .from(tickets)
-      .innerJoin(requester, eq(tickets.requesterId, requester.id))
       .where(where)
       .then((r) => r[0]?.n ?? 0),
   ]);
@@ -85,15 +82,14 @@ export async function getTicketByCode(code: string) {
       ticket: tickets,
       category: categories.name,
       department: departments.name,
-      requesterName: requester.fullName,
-      requesterEmail: requester.email,
-      requesterPhone: requester.phone,
-      requesterIdNumber: requester.idNumber,
-      requesterType: requester.requesterType,
+      requesterName: tickets.requesterName,
+      requesterEmail: tickets.requesterEmail,
+      requesterPhone: tickets.requesterPhone,
+      requesterIdNumber: tickets.requesterIdNumber,
+      requesterType: tickets.requesterType,
       assigneeName: assignee.fullName,
     })
     .from(tickets)
-    .innerJoin(requester, eq(tickets.requesterId, requester.id))
     .leftJoin(assignee, eq(tickets.assignedToId, assignee.id))
     .innerJoin(categories, eq(tickets.categoryId, categories.id))
     .leftJoin(departments, eq(tickets.departmentId, departments.id))
@@ -116,11 +112,12 @@ export async function getTicketTimeline(ticketId: number, includeInternal: boole
         toStatus: ticketEvents.toStatus,
         internal: ticketEvents.internal,
         createdAt: ticketEvents.createdAt,
-        actorName: actor.fullName,
+        actorName: sql<string>`coalesce(${actor.fullName}, ${ticketEvents.actorName}, 'Requester')`,
+        // null role = the public requester acting through their tracking link
         actorRole: actor.role,
       })
       .from(ticketEvents)
-      .innerJoin(actor, eq(ticketEvents.actorId, actor.id))
+      .leftJoin(actor, eq(ticketEvents.actorId, actor.id))
       .where(and(...conds))
       .orderBy(asc(ticketEvents.createdAt), asc(ticketEvents.id)),
     db
@@ -130,10 +127,10 @@ export async function getTicketTimeline(ticketId: number, includeInternal: boole
         size: attachments.size,
         mimeType: attachments.mimeType,
         createdAt: attachments.createdAt,
-        uploaderName: users.fullName,
+        uploaderName: sql<string>`coalesce(${users.fullName}, ${attachments.uploaderName}, 'Requester')`,
       })
       .from(attachments)
-      .innerJoin(users, eq(attachments.uploaderId, users.id))
+      .leftJoin(users, eq(attachments.uploaderId, users.id))
       .where(eq(attachments.ticketId, ticketId))
       .orderBy(asc(attachments.createdAt)),
   ]);
@@ -183,10 +180,9 @@ export async function recentTickets(user: CurrentUser, scope: TicketScope, limit
       status: tickets.status,
       priority: tickets.priority,
       createdAt: tickets.createdAt,
-      requesterName: requester.fullName,
+      requesterName: tickets.requesterName,
     })
     .from(tickets)
-    .innerJoin(requester, eq(tickets.requesterId, requester.id))
     .where(scopeCondition(user, scope))
     .orderBy(desc(tickets.updatedAt))
     .limit(limit);
@@ -259,7 +255,7 @@ export async function reportRows({ from, to }: ReportRange) {
       subject: tickets.subject,
       category: categories.name,
       department: departments.name,
-      requester: requester.fullName,
+      requester: tickets.requesterName,
       priority: tickets.priority,
       status: tickets.status,
       assignee: assignee.fullName,
@@ -269,7 +265,6 @@ export async function reportRows({ from, to }: ReportRange) {
       feedback: tickets.feedback,
     })
     .from(tickets)
-    .innerJoin(requester, eq(tickets.requesterId, requester.id))
     .leftJoin(assignee, eq(tickets.assignedToId, assignee.id))
     .innerJoin(categories, eq(tickets.categoryId, categories.id))
     .leftJoin(departments, eq(tickets.departmentId, departments.id))

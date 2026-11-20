@@ -1,10 +1,22 @@
-﻿@import "tailwindcss";
+@import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  --color-brand-950: var(--brand-950);
+  --color-brand-900: var(--brand-900);
+  --color-brand-800: var(--brand-800);
+  --color-brand-700: var(--brand-700);
+  --color-brand-600: var(--brand-600);
+  --color-brand-500: var(--brand-500);
+  --color-brand-300: var(--brand-300);
+  --color-brand-100: var(--brand-100);
+  --color-brand-50: var(--brand-50);
+  --color-accent-light: var(--accent-light);
+  --color-ink: var(--ink);
+  --color-footer: var(--footer);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
@@ -49,13 +61,26 @@
 }
 
 :root {
+  /* MIServe purple palette (from the original site) */
+  --brand-950: #1e0333;
+  --brand-900: #2b0548;
+  --brand-800: #3b0764;
+  --brand-700: #4a0d6e;
+  --brand-600: #6b1fa0;
+  --brand-500: #7e22ce;
+  --brand-300: #d8b4fe;
+  --brand-100: #f3e8ff;
+  --brand-50: #faf5ff;
+  --accent-light: #c77dff;
+  --ink: #2a0a45;
+  --footer: #1f2229;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.42 0.16 262);
+  --primary: #4a0d6e;
   --primary-foreground: oklch(0.985 0 0);
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
@@ -66,7 +91,7 @@
   --destructive: oklch(0.577 0.245 27.325);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
-  --ring: oklch(0.6 0.14 262);
+  --ring: #7e22ce;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -75,7 +100,7 @@
   --radius: 0.625rem;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.42 0.16 262);
+  --sidebar-primary: #4a0d6e;
   --sidebar-primary-foreground: oklch(0.985 0 0);
   --sidebar-accent: oklch(0.97 0 0);
   --sidebar-accent-foreground: oklch(0.205 0 0);
@@ -95,5 +120,37 @@
   }
   html {
     @apply font-sans;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+/* Sections linked from the header sit below the sticky bar. */
+[id] {
+  scroll-margin-top: 5rem;
+}
+
+@page {
+  size: A4;
+  margin: 12mm;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: white !important;
+  }
+}
+
+/* Hero entrance: hidden until GSAP fades it in (only when motion is allowed). */
+@media (prefers-reduced-motion: no-preference) {
+  .hero-item {
+    opacity: 0;
+    transform: translateY(16px);
   }
 }

@@ -37,13 +37,17 @@ export const PRIORITY_LABELS: Record<Priority, string> = {
 export const OPEN_STATUSES: Status[] = ["pending", "assigned", "in_progress", "on_hold"];
 
 export interface Actor {
+  /** User id, or "" for a public requester who has no account. */
   id: string;
   role: Role;
+  /** Set when a public requester proved they own this ticket (tracking key or email). */
+  guestTicketId?: number;
 }
 
 export interface TicketRef {
+  id?: number;
   status: Status;
-  requesterId: string;
+  requesterId: string | null;
   assignedToId: string | null;
 }
 
@@ -51,8 +55,14 @@ export function isStaff(role: Role) {
   return role === "technician" || role === "admin";
 }
 
+/** Whether this actor is the person who filed the ticket. */
+export function isOwner(actor: Actor, t: TicketRef) {
+  if (actor.guestTicketId !== undefined) return t.id !== undefined && actor.guestTicketId === t.id;
+  return t.requesterId !== null && actor.id !== "" && t.requesterId === actor.id;
+}
+
 export function canView(actor: Actor, t: TicketRef) {
-  return isStaff(actor.role) || t.requesterId === actor.id;
+  return (actor.guestTicketId === undefined && isStaff(actor.role)) || isOwner(actor, t);
 }
 
 /** Status moves MIS staff may make. */
@@ -85,7 +95,7 @@ export function allowedTransitions(actor: Actor, t: TicketRef): Status[] {
   } else if (actor.role === "technician" && t.assignedToId === actor.id) {
     STAFF_MOVES[t.status].forEach((s) => moves.add(s));
   }
-  if (t.requesterId === actor.id) {
+  if (isOwner(actor, t)) {
     REQUESTER_MOVES[t.status].forEach((s) => moves.add(s));
   }
   // A technician can only start work on a ticket that is assigned to someone.
@@ -117,13 +127,13 @@ export function statusAfterAssign(current: Status, assigneeId: string | null): S
 
 export function canComment(actor: Actor, t: TicketRef) {
   if (!canView(actor, t)) return false;
-  if (t.status === "closed" || t.status === "cancelled") return isStaff(actor.role);
+  if (t.status === "closed" || t.status === "cancelled") return isStaff(actor.role) && !isOwner(actor, t);
   return true;
 }
 
 export function canRate(actor: Actor, t: TicketRef & { rating: number | null }) {
   return (
-    t.requesterId === actor.id &&
+    isOwner(actor, t) &&
     (t.status === "resolved" || t.status === "closed") &&
     t.rating === null
   );
@@ -133,6 +143,26 @@ export function canEditPriority(actor: Actor) {
   return isStaff(actor.role);
 }
 
-export function ticketCode(id: number, createdAt: Date) {
-  return `MIS-${createdAt.getFullYear()}-${String(id).padStart(5, "0")}`;
+/**
+ * Ticket number like the original MIServe: MMDDYYYY-#### in Manila time, e.g. 03032026-7755.
+ * The 4 digits are random; the caller retries on the (rare) collision.
+ */
+export function ticketNumber(at: Date, random4: number) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Manila",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(at);
+  const get = (t: string) => parts.find((p) => p.type === t)!.value;
+  return `${get("month")}${get("day")}${get("year")}-${String(random4 % 10000).padStart(4, "0")}`;
+}
+
+/** Accepts what people type in the search box: spaces, a missing dash, etc. */
+export function normalizeTicketNumber(input: string) {
+  const s = input.trim().toUpperCase().replace(/\s+/g, "");
+  const digits = s.replace(/[^0-9]/g, "");
+  if (/^\d{12}$/.test(digits) && !s.startsWith("MIS")) return `${digits.slice(0, 8)}-${digits.slice(8)}`;
+  if (/^MIS-?\d{4}-?\d{5}$/.test(s)) return `MIS-${digits.slice(0, 4)}-${digits.slice(4)}`;
+  return null;
 }

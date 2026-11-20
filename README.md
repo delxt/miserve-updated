@@ -4,35 +4,23 @@ A rebuild of the MIServe MIS support request system using **Next.js 16** (App Ro
 
 ## Features
 
-> The original site only shows its title ("MIServe - Request MIS Support") to visitors who are not signed in. The feature list below is a v1 best guess at an MIS support system. It will be matched to the real system once screenshots of the signed-in pages are available.
+The public landing page follows the original MIServe page: header, ticket search, "Request MIS Support" hero with live stats, training gallery, services, team, FAQs, contact and the data-privacy footer. It uses the BISU purple palette and GSAP animations (turned off for visitors who prefer reduced motion). The staff pages were designed from scratch.
 
-- **Accounts:** self-registration for students, faculty and staff (ID number, office), sign in and out, profile, and password change. Changing the password signs out your other devices.
-- **Roles:**
-  - Requester: files and tracks their own requests.
-  - MIS Technician: works the queue.
-  - Administrator: manages everything.
-- **Support requests:**
-  - Each request has a category, office, subject, description, location, contact number, priority, and up to 5 attachments (10 MB each).
-  - Requests get codes in the form `MIS-2026-00001`.
-- **Workflow:** Pending → Assigned → In Progress → On Hold → Resolved → Closed (or Cancelled).
-  - A technician can take an unassigned request. An admin can assign it to anyone.
-  - The requester confirms the fix or reopens the request.
-  - Moving a request to On Hold or Cancelled needs a reason.
-- **Activity timeline:** replies with attachments, plus internal notes only MIS staff can see. Status, assignment, and priority changes are logged.
-- **Feedback:** after resolution, the requester gives a 1–5 star rating and a comment.
-- **Dashboards:**
-  - Requesters see their own request counts.
-  - Staff see the full queue, the unassigned list, and the requests assigned to them.
-- **Requests list:** search, status, category, and office filters, plus "All / Unassigned / Assigned to me / Filed by me" tabs and pagination.
-- **Reports:**
-  - Totals, resolution rate, average time to resolve, and average rating.
-  - Breakdowns by status, category, office, and month.
-  - Technician performance.
-  - CSV export.
+- **No account needed to ask for help.** The request form is on the landing page. On submit the requester gets:
+  - a ticket number like `03032026-7755` (MMDDYYYY-#### in Manila time)
+  - a private tracking link where they can reply, add files, cancel, confirm the fix or reopen, and rate the service
+  - a printable **MIS Support Request Form** filled in automatically from what they typed (`/print/<ticket>`)
+- **Ticket search** (`/track`) shows only the status, type and dates. The full details open with the private link, or with the ticket number plus the email used.
+- **Protection for the public form:** honeypot field, per-IP rate limits (submit, search, unlock, login), required RA 10173 consent, and smaller upload limits for the public (3 files, 5 MB each).
+- **Staff (sign in at `/login`):**
+  - dashboard, request queue (All / Unassigned / Assigned to me), assignment, status workflow, internal notes and priority
+  - filing a request on behalf of a walk-in or caller
+  - reports with CSV export
+- **Workflow:** Pending → Assigned → In Progress → On Hold → Resolved → Closed (or Cancelled). On Hold and Cancelled need a reason from staff.
 - **Admin:**
-  - Users: add accounts, change roles and offices, deactivate accounts, and reset passwords.
-  - Offices and categories: add, rename, and hide.
-
+  - users, offices and categories
+  - **Landing page** editor (`/admin/site`): contact email, Facebook link, team members with photos, FAQs, and gallery albums with photos
+- **Assets to add:** put the official seal at `public/bisu-logo.png`. Until then a plain placeholder is shown.
 ## Setup (local)
 
 1. **Create the database.** Run this once as the PostgreSQL superuser:

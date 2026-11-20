@@ -3,14 +3,16 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { getCurrentUser } from "@/lib/auth";
+import { checkTrackingKey } from "@/lib/guest";
 import { absolutePath } from "@/lib/uploads";
 import { canView } from "@/lib/workflow";
 
-export async function GET(_req: Request, ctx: RouteContext<"/api/attachments/[id]">) {
-  const user = await getCurrentUser();
-  if (!user) return new Response("Sign in first", { status: 401 });
+export async function GET(req: Request, ctx: RouteContext<"/api/attachments/[id]">) {
   const id = z.string().uuid().safeParse((await ctx.params).id);
   if (!id.success) return new Response("Not found", { status: 404 });
+  const key = new URL(req.url).searchParams.get("key");
+  const user = key ? null : await getCurrentUser();
+  if (!key && !user) return new Response("Sign in first", { status: 401 });
 
   const [row] = await db
     .select({ file: schema.attachments, ticket: schema.tickets })
@@ -18,7 +20,9 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/attachments/[id
     .innerJoin(schema.tickets, eq(schema.attachments.ticketId, schema.tickets.id))
     .where(eq(schema.attachments.id, id.data))
     .limit(1);
-  if (!row || !canView(user, row.ticket)) return new Response("Not found", { status: 404 });
+  if (!row) return new Response("Not found", { status: 404 });
+  const allowed = key ? checkTrackingKey(row.ticket, key) : canView(user!, row.ticket);
+  if (!allowed) return new Response("Not found", { status: 404 });
 
   try {
     const data = await readFile(absolutePath(row.file.storagePath));

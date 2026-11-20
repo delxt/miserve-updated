@@ -2,12 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { randomInt } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
-import { requireUser, type CurrentUser } from "@/lib/auth";
+import { getCurrentUser, requireUser } from "@/lib/auth";
 import type { ActionState } from "@/lib/action-state";
-import { pickFiles, saveFile } from "@/lib/uploads";
+import { checkTrackingKey, clientIp, rateLimit, trackingKey, trackingUrl } from "@/lib/guest";
+import { PUBLIC_LIMITS, pickFiles, saveFile } from "@/lib/uploads";
 import {
   PRIORITIES,
   STATUSES,
@@ -18,25 +20,57 @@ import {
   canTransition,
   canView,
   isStaff,
+  normalizeTicketNumber,
   statusAfterAssign,
-  ticketCode,
+  ticketNumber,
+  type Actor,
   type Status,
 } from "@/lib/workflow";
 
 const { tickets, ticketEvents, attachments, users } = schema;
+type TicketRow = typeof tickets.$inferSelect;
 
-async function loadTicket(user: CurrentUser, code: string) {
+/** Who is acting: a signed-in user, or a public requester holding the ticket's tracking key. */
+type ActingAs = { actor: Actor; name: string; userId: string | null; guest: boolean };
+
+async function resolve(form: FormData): Promise<{ t: TicketRow; who: ActingAs } | { error: string }> {
+  const code = String(form.get("code") ?? "");
+  const key = String(form.get("key") ?? "");
   const [t] = await db.select().from(tickets).where(eq(tickets.code, code)).limit(1);
-  if (!t || !canView(user, t)) return null;
-  return t;
+  if (!t) return { error: "Request not found." };
+
+  if (key) {
+    if (!checkTrackingKey(t, key)) return { error: "This tracking link is not valid." };
+    return {
+      t,
+      who: {
+        actor: { id: "", role: "requester", guestTicketId: t.id },
+        name: t.requesterName ?? "Requester",
+        userId: null,
+        guest: true,
+      },
+    };
+  }
+  const user = await getCurrentUser();
+  if (!user) return { error: "Please sign in again." };
+  const actor: Actor = { id: user.id, role: user.role };
+  if (!canView(actor, t)) return { error: "Request not found." };
+  return { t, who: { actor, name: user.fullName, userId: user.id, guest: false } };
 }
 
-async function storeFiles(ticketId: number, uploaderId: string, files: File[]) {
+function refresh(code: string | null) {
+  if (!code) return;
+  revalidatePath(`/requests/${code}`);
+  revalidatePath(`/track/${code}`);
+}
+
+async function storeFiles(ticketId: number, who: { userId: string | null; name: string }, files: File[]) {
   for (const file of files) {
     const storagePath = await saveFile(ticketId, file);
     await db.insert(attachments).values({
       ticketId,
-      uploaderId,
+      uploaderId: who.userId,
+      uploaderName: who.name,
       fileName: file.name.slice(0, 200),
       mimeType: file.type,
       size: file.size,
@@ -45,107 +79,167 @@ async function storeFiles(ticketId: number, uploaderId: string, files: File[]) {
   }
 }
 
-const newTicketSchema = z.object({
-  categoryId: z.coerce.number().int().positive("Choose a category."),
-  departmentId: z.coerce.number().int().positive("Choose your office or department."),
+const optional = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .optional()
+    .transform((v) => v || null);
+
+const requestSchema = z.object({
+  fullName: z.string().trim().min(2, "Enter the requester's full name.").max(120),
+  email: z.string().trim().toLowerCase().email("Enter a valid email address."),
+  phone: optional(30),
+  requesterType: z.enum(["student", "faculty", "staff"], { message: "Choose student, faculty or staff." }),
+  idNumber: optional(40),
+  departmentId: z.coerce.number().int().positive("Choose the office or department."),
+  categoryId: z.coerce.number().int().positive("Choose the kind of problem."),
   subject: z.string().trim().min(4, "Write a short subject.").max(150),
   description: z.string().trim().min(10, "Describe the problem in a bit more detail.").max(5000),
-  location: z.string().trim().max(150).optional(),
-  contactNumber: z.string().trim().max(30).optional(),
+  location: optional(150),
   priority: z.enum(PRIORITIES).default("normal"),
+  consent: z.literal("on", { message: "Please agree to the data privacy notice." }),
 });
 
-export async function createTicket(_: ActionState, form: FormData): Promise<ActionState> {
-  const user = await requireUser();
-  const parsed = newTicketSchema.safeParse({
-    categoryId: form.get("categoryId"),
-    departmentId: form.get("departmentId"),
-    subject: form.get("subject"),
-    description: form.get("description"),
-    location: form.get("location") || undefined,
-    contactNumber: form.get("contactNumber") || undefined,
+/**
+ * Files a support request. Works without an account (public landing page form) and
+ * for signed-in MIS staff filing on behalf of a walk-in or caller.
+ */
+export async function submitRequest(_: ActionState, form: FormData): Promise<ActionState> {
+  // Bots fill every field; people never see this one.
+  if (String(form.get("website") ?? "") !== "") return { error: "Something went wrong. Please try again." };
+
+  const user = await getCurrentUser();
+  if (!user && !rateLimit(`submit:${await clientIp()}`, 5, 10 * 60 * 1000)) {
+    return { error: "Too many requests from this device. Please wait a few minutes and try again." };
+  }
+
+  const parsed = requestSchema.safeParse({
+    fullName: form.get("fullName") ?? "",
+    email: form.get("email") ?? "",
+    phone: form.get("phone") ?? undefined,
+    requesterType: form.get("requesterType") ?? "",
+    idNumber: form.get("idNumber") ?? undefined,
+    departmentId: form.get("departmentId") ?? "",
+    categoryId: form.get("categoryId") ?? "",
+    subject: form.get("subject") ?? "",
+    description: form.get("description") ?? "",
+    location: form.get("location") ?? undefined,
     priority: form.get("priority") || "normal",
+    consent: form.get("consent") ?? "",
   });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
-  const { files, error } = pickFiles(form);
+  const { files, error } = pickFiles(form, "attachments", user ? undefined : PUBLIC_LIMITS);
   if (error) return { error };
   const v = parsed.data;
+  const now = new Date();
 
-  const code = await db.transaction(async (tx) => {
-    const [row] = await tx
-      .insert(tickets)
-      .values({
-        requesterId: user.id,
-        categoryId: v.categoryId,
-        departmentId: v.departmentId,
-        subject: v.subject,
-        description: v.description,
-        location: v.location || null,
-        contactNumber: v.contactNumber || null,
-        // Only MIS staff may file a ticket as high or urgent on someone's behalf;
-        // requesters can still flag it and staff adjust it later.
-        priority: v.priority,
-      })
-      .returning({ id: tickets.id, createdAt: tickets.createdAt });
-    const code = ticketCode(row.id, row.createdAt);
-    await tx.update(tickets).set({ code }).where(eq(tickets.id, row.id));
-    await tx.insert(ticketEvents).values({
-      ticketId: row.id,
-      actorId: user.id,
-      type: "created",
-      toStatus: "pending",
-    });
-    return { code, id: row.id };
-  });
+  let created: TicketRow | null = null;
+  for (let attempt = 0; attempt < 6 && !created; attempt++) {
+    try {
+      created = await db.transaction(async (tx) => {
+        const [row] = await tx
+          .insert(tickets)
+          .values({
+            code: ticketNumber(now, randomInt(10000)),
+            requesterId: user && user.role === "requester" ? user.id : null,
+            requesterName: v.fullName,
+            requesterEmail: v.email,
+            requesterPhone: v.phone,
+            requesterType: v.requesterType,
+            requesterIdNumber: v.idNumber,
+            consentAt: now,
+            contactNumber: v.phone,
+            categoryId: v.categoryId,
+            departmentId: v.departmentId,
+            subject: v.subject,
+            description: v.description,
+            location: v.location,
+            priority: v.priority,
+            createdAt: now,
+            updatedAt: now,
+          })
+          .returning();
+        await tx.insert(ticketEvents).values({
+          ticketId: row.id,
+          actorId: user?.id ?? null,
+          actorName: user ? user.fullName : v.fullName,
+          type: "created",
+          toStatus: "pending",
+          body: user && isStaff(user.role) ? `Filed by MIS staff on behalf of ${v.fullName}.` : null,
+        });
+        return row;
+      });
+    } catch (e) {
+      // 23505 = unique violation on the ticket number; pick another number.
+      if ((e as { cause?: { code?: string }; code?: string })?.cause?.code === "23505" || (e as { code?: string })?.code === "23505") continue;
+      throw e;
+    }
+  }
+  if (!created) return { error: "Could not create a ticket number. Please try again." };
 
-  await storeFiles(code.id, user.id, files);
+  await storeFiles(created.id, { userId: user?.id ?? null, name: user ? user.fullName : v.fullName }, files);
   revalidatePath("/requests");
-  redirect(`/requests/${code.code}?created=1`);
+  if (user) redirect(`/requests/${created.code}?created=1`);
+  redirect(`${trackingUrl(created.code!, trackingKey(created))}&new=1`);
+}
+
+/** Unlocks the full tracking page when the ticket number and email match. */
+export async function unlockTracking(_: ActionState, form: FormData): Promise<ActionState> {
+  if (!rateLimit(`unlock:${await clientIp()}`, 10, 10 * 60 * 1000)) {
+    return { error: "Too many tries. Please wait a few minutes." };
+  }
+  const code = normalizeTicketNumber(String(form.get("code") ?? ""));
+  const email = String(form.get("email") ?? "").trim().toLowerCase();
+  if (!code || !email) return { error: "Enter your ticket number and the email you used." };
+  const [t] = await db.select().from(tickets).where(eq(tickets.code, code)).limit(1);
+  if (!t || (t.requesterEmail ?? "").toLowerCase() !== email) {
+    return { error: "We couldn't match that ticket number and email." };
+  }
+  redirect(trackingUrl(t.code!, trackingKey(t)));
 }
 
 const commentSchema = z.object({
-  code: z.string(),
   body: z.string().trim().max(5000),
-  internal: z.string().optional(),
 });
 
 export async function addComment(_: ActionState, form: FormData): Promise<ActionState> {
-  const user = await requireUser();
-  const parsed = commentSchema.safeParse(Object.fromEntries(form));
-  if (!parsed.success) return { error: "Invalid comment." };
-  const t = await loadTicket(user, parsed.data.code);
-  if (!t) return { error: "Request not found." };
-  if (!canComment(user, t)) return { error: "This request is closed for replies." };
-  const { files, error } = pickFiles(form);
+  const r = await resolve(form);
+  if ("error" in r) return r;
+  const { t, who } = r;
+  if (who.guest && !rateLimit(`reply:${t.id}`, 20, 10 * 60 * 1000)) return { error: "Please slow down." };
+  const parsed = commentSchema.safeParse({ body: form.get("body") ?? "" });
+  if (!parsed.success) return { error: "Invalid reply." };
+  if (!canComment(who.actor, t)) return { error: "This request is closed for replies." };
+  const { files, error } = pickFiles(form, "attachments", who.guest ? PUBLIC_LIMITS : undefined);
   if (error) return { error };
   if (!parsed.data.body && files.length === 0) return { error: "Write a message or attach a file." };
 
-  const internal = isStaff(user.role) && parsed.data.internal === "on";
-  if (parsed.data.body || files.length) {
-    await db.insert(ticketEvents).values({
-      ticketId: t.id,
-      actorId: user.id,
-      type: "comment",
-      body: parsed.data.body || (files.length ? `Attached ${files.length} file(s).` : ""),
-      internal,
-    });
-  }
-  await storeFiles(t.id, user.id, files);
+  const internal = !who.guest && isStaff(who.actor.role) && form.get("internal") === "on";
+  await db.insert(ticketEvents).values({
+    ticketId: t.id,
+    actorId: who.userId,
+    actorName: who.name,
+    type: "comment",
+    body: parsed.data.body || `Attached ${files.length} file(s).`,
+    internal,
+  });
+  await storeFiles(t.id, who, files);
   await db.update(tickets).set({ updatedAt: new Date() }).where(eq(tickets.id, t.id));
-  revalidatePath(`/requests/${t.code}`);
+  refresh(t.code);
   return { ok: "Reply posted." };
 }
 
 export async function changeStatus(_: ActionState, form: FormData): Promise<ActionState> {
-  const user = await requireUser();
-  const code = String(form.get("code") ?? "");
+  const r = await resolve(form);
+  if ("error" in r) return r;
+  const { t, who } = r;
   const to = String(form.get("status") ?? "") as Status;
   const note = String(form.get("note") ?? "").trim().slice(0, 2000);
   if (!(STATUSES as readonly string[]).includes(to)) return { error: "Unknown status." };
-  const t = await loadTicket(user, code);
-  if (!t) return { error: "Request not found." };
-  if (!canTransition(user, t, to)) return { error: "You cannot make that change." };
-  if ((to === "on_hold" || to === "cancelled") && !note && isStaff(user.role)) {
+  if (!canTransition(who.actor, t, to)) return { error: "You cannot make that change." };
+  if ((to === "on_hold" || to === "cancelled") && !note && !who.guest && isStaff(who.actor.role)) {
     return { error: "Please give a reason." };
   }
 
@@ -165,24 +259,26 @@ export async function changeStatus(_: ActionState, form: FormData): Promise<Acti
 
   await db.insert(ticketEvents).values({
     ticketId: t.id,
-    actorId: user.id,
+    actorId: who.userId,
+    actorName: who.name,
     type: "status_change",
     fromStatus: t.status,
     toStatus: to,
     body: note || null,
   });
-  revalidatePath(`/requests/${t.code}`);
+  refresh(t.code);
   return { ok: `Status changed to ${STATUS_LABELS[to]}.` };
 }
 
 export async function assignTicket(_: ActionState, form: FormData): Promise<ActionState> {
   const user = await requireUser(["technician", "admin"]);
-  const code = String(form.get("code") ?? "");
+  const r = await resolve(form);
+  if ("error" in r) return r;
+  const { t } = r;
+  const actor: Actor = { id: user.id, role: user.role };
   const raw = String(form.get("assigneeId") ?? "");
   const assigneeId = raw === "" || raw === "none" ? null : raw;
-  const t = await loadTicket(user, code);
-  if (!t) return { error: "Request not found." };
-  if (!canAssign(user, t, assigneeId)) return { error: "You cannot assign this request." };
+  if (!canAssign(actor, t, assigneeId)) return { error: "You cannot assign this request." };
   if (assigneeId === t.assignedToId) return { ok: "No change." };
 
   let assigneeName = "nobody";
@@ -205,58 +301,59 @@ export async function assignTicket(_: ActionState, form: FormData): Promise<Acti
   await db.insert(ticketEvents).values({
     ticketId: t.id,
     actorId: user.id,
+    actorName: user.fullName,
     type: "assignment",
     body: assigneeId ? `Assigned to ${assigneeName}` : "Unassigned",
     fromStatus: t.status !== status ? t.status : null,
     toStatus: t.status !== status ? status : null,
   });
-  revalidatePath(`/requests/${t.code}`);
+  refresh(t.code);
   return { ok: assigneeId ? `Assigned to ${assigneeName}.` : "Unassigned." };
 }
 
 export async function setPriority(_: ActionState, form: FormData): Promise<ActionState> {
   const user = await requireUser(["technician", "admin"]);
-  const code = String(form.get("code") ?? "");
+  const r = await resolve(form);
+  if ("error" in r) return r;
+  const { t } = r;
   const p = z.enum(PRIORITIES).safeParse(form.get("priority"));
   if (!p.success) return { error: "Unknown priority." };
-  const t = await loadTicket(user, code);
-  if (!t) return { error: "Request not found." };
   if (t.priority === p.data) return { ok: "No change." };
   await db.update(tickets).set({ priority: p.data, updatedAt: new Date() }).where(eq(tickets.id, t.id));
   await db.insert(ticketEvents).values({
     ticketId: t.id,
     actorId: user.id,
+    actorName: user.fullName,
     type: "comment",
     body: `Priority changed from ${t.priority} to ${p.data}.`,
-    internal: false,
   });
-  revalidatePath(`/requests/${t.code}`);
+  refresh(t.code);
   return { ok: "Priority updated." };
 }
 
 const rateSchema = z.object({
-  code: z.string(),
   rating: z.coerce.number().int().min(1, "Choose 1 to 5 stars.").max(5),
   feedback: z.string().trim().max(2000).optional(),
 });
 
 export async function rateTicket(_: ActionState, form: FormData): Promise<ActionState> {
-  const user = await requireUser();
-  const parsed = rateSchema.safeParse(Object.fromEntries(form));
+  const r = await resolve(form);
+  if ("error" in r) return r;
+  const { t, who } = r;
+  const parsed = rateSchema.safeParse({ rating: form.get("rating"), feedback: form.get("feedback") ?? undefined });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
-  const t = await loadTicket(user, parsed.data.code);
-  if (!t) return { error: "Request not found." };
-  if (!canRate(user, t)) return { error: "You cannot rate this request." };
+  if (!canRate(who.actor, t)) return { error: "You cannot rate this request." };
   await db
     .update(tickets)
     .set({ rating: parsed.data.rating, feedback: parsed.data.feedback || null, updatedAt: new Date() })
     .where(eq(tickets.id, t.id));
   await db.insert(ticketEvents).values({
     ticketId: t.id,
-    actorId: user.id,
+    actorId: who.userId,
+    actorName: who.name,
     type: "rating",
     body: `Rated ${parsed.data.rating}/5${parsed.data.feedback ? `: ${parsed.data.feedback}` : ""}`,
   });
-  revalidatePath(`/requests/${t.code}`);
+  refresh(t.code);
   return { ok: "Thank you for your feedback!" };
 }

@@ -8,6 +8,20 @@
       "when": 1795046866262,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795179368260,
+      "tag": "0001_public_requests_and_site_content",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795179566056,
+      "tag": "0002_drop_access_key_hash",
+      "breakpoints": true
     }
   ]
 }

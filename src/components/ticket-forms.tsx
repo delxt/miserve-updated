@@ -21,13 +21,14 @@ import {
 import { PRIORITIES, PRIORITY_LABELS, STATUS_LABELS, type Priority, type Status } from "@/lib/workflow";
 import { cn } from "@/lib/utils";
 
-export function CommentForm({ code, staff }: { code: string; staff: boolean }) {
+export function CommentForm({ code, staff, trackKey }: { code: string; staff: boolean; trackKey?: string }) {
   const ref = useRef<HTMLFormElement>(null);
   const [state, action] = useActionState(addComment, undefined);
   useActionToast(state, ref);
   return (
     <form ref={ref} action={action} className="flex flex-col gap-3">
       <input type="hidden" name="code" value={code} />
+      {trackKey && <input type="hidden" name="key" value={trackKey} />}
       <Label htmlFor="body">Add a reply</Label>
       <Textarea
         id="body"
@@ -70,11 +71,13 @@ export function StatusActions({
   moves,
   current,
   isRequester,
+  trackKey,
 }: {
   code: string;
   moves: Status[];
   current: Status;
   isRequester: boolean;
+  trackKey?: string;
 }) {
   const [target, setTarget] = useState<Status | null>(null);
   const [, action] = useActionState(
@@ -112,6 +115,7 @@ export function StatusActions({
                 </DialogDescription>
               </DialogHeader>
               <input type="hidden" name="code" value={code} />
+              {trackKey && <input type="hidden" name="key" value={trackKey} />}
               <input type="hidden" name="status" value={target} />
               <div className="grid gap-2">
                 <Label htmlFor="note">{needsReason(target) ? "Reason" : "Note (optional)"}</Label>
@@ -208,13 +212,14 @@ export function PriorityForm({ code, current }: { code: string; current: Priorit
   );
 }
 
-export function RatingForm({ code }: { code: string }) {
+export function RatingForm({ code, trackKey }: { code: string; trackKey?: string }) {
   const [rating, setRating] = useState(0);
   const [hover, setHover] = useState(0);
   const [, action] = useActionState(withToast(rateTicket), undefined);
   return (
     <form action={action} className="flex flex-col gap-3">
       <input type="hidden" name="code" value={code} />
+      {trackKey && <input type="hidden" name="key" value={trackKey} />}
       <input type="hidden" name="rating" value={rating} />
       <div className="flex gap-1" onMouseLeave={() => setHover(0)}>
         {[1, 2, 3, 4, 5].map((n) => (

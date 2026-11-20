@@ -6,8 +6,9 @@ import {
   canRate,
   canTransition,
   canView,
+  normalizeTicketNumber,
   statusAfterAssign,
-  ticketCode,
+  ticketNumber,
   type Actor,
   type TicketRef,
 } from "./workflow";
@@ -102,6 +103,54 @@ describe("comments and rating", () => {
   });
 });
 
-it("formats ticket codes", () => {
-  expect(ticketCode(42, new Date("2026-03-01"))).toBe("MIS-2026-00042");
+describe("public requester (no account)", () => {
+  const guestTicket = (over: Partial<TicketRef> = {}): TicketRef => ({
+    id: 7,
+    status: "pending",
+    requesterId: null,
+    assignedToId: null,
+    ...over,
+  });
+  const guest: Actor = { id: "", role: "requester", guestTicketId: 7 };
+  const otherGuest: Actor = { id: "", role: "requester", guestTicketId: 8 };
+
+  it("sees only the ticket they proved they own", () => {
+    expect(canView(guest, guestTicket())).toBe(true);
+    expect(canView(otherGuest, guestTicket())).toBe(false);
+    expect(canView(guest, { ...guestTicket(), id: undefined })).toBe(false);
+  });
+  it("an account requester does not own a guest ticket", () => {
+    expect(canView(req, guestTicket())).toBe(false);
+  });
+  it("can cancel, confirm or reopen, and rate", () => {
+    expect(allowedTransitions(guest, guestTicket())).toEqual(["cancelled"]);
+    expect(allowedTransitions(guest, guestTicket({ status: "resolved", assignedToId: "t" }))).toEqual([
+      "in_progress",
+      "closed",
+    ]);
+    expect(canRate(guest, { ...guestTicket({ status: "closed" }), rating: null })).toBe(true);
+    expect(canRate(otherGuest, { ...guestTicket({ status: "closed" }), rating: null })).toBe(false);
+  });
+  it("cannot reply once closed", () => {
+    expect(canComment(guest, guestTicket({ status: "closed" }))).toBe(false);
+    expect(canComment(guest, guestTicket({ status: "on_hold" }))).toBe(true);
+  });
+  it("staff can still work guest tickets", () => {
+    expect(canView(tech, guestTicket())).toBe(true);
+    expect(canAssign(tech, guestTicket(), "t")).toBe(true);
+  });
+});
+
+describe("ticket numbers", () => {
+  it("uses MMDDYYYY in Manila time", () => {
+    // 2026-03-02 20:00 UTC is already March 3 in Manila
+    expect(ticketNumber(new Date("2026-03-02T20:00:00Z"), 7755)).toBe("03032026-7755");
+    expect(ticketNumber(new Date("2026-03-03T01:00:00Z"), 42)).toBe("03032026-0042");
+  });
+  it("normalises what people type", () => {
+    expect(normalizeTicketNumber(" 03032026-7755 ")).toBe("03032026-7755");
+    expect(normalizeTicketNumber("030320267755")).toBe("03032026-7755");
+    expect(normalizeTicketNumber("mis-2026-00001")).toBe("MIS-2026-00001");
+    expect(normalizeTicketNumber("hello")).toBeNull();
+  });
 });

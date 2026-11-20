@@ -19,7 +19,6 @@ const SCOPES: { value: TicketScope; label: string }[] = [
   { value: "all", label: "All" },
   { value: "unassigned", label: "Unassigned" },
   { value: "assigned", label: "Assigned to me" },
-  { value: "mine", label: "Filed by me" },
 ];
 
 function one(v: string | string[] | undefined) {

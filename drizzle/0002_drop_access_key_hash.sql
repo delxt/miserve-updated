@@ -1,0 +1,1 @@
+ALTER TABLE "tickets" DROP COLUMN "access_key_hash";

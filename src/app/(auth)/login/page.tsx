@@ -3,22 +3,22 @@ import Link from "next/link";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { LoginForm } from "./login-form";
 
-export const metadata: Metadata = { title: "Sign in" };
+export const metadata: Metadata = { title: "Staff sign in" };
 
 export default function LoginPage() {
   return (
     <Card className="w-full max-w-sm">
       <CardHeader>
-        <CardTitle className="text-xl">Sign in</CardTitle>
-        <CardDescription>Use your MIServe account to request and track MIS support.</CardDescription>
+        <CardTitle className="text-xl">MIS staff sign in</CardTitle>
+        <CardDescription>For MIS technicians and administrators.</CardDescription>
       </CardHeader>
       <CardContent>
         <LoginForm />
       </CardContent>
-      <CardFooter className="justify-center text-sm text-muted-foreground">
-        No account yet?&nbsp;
-        <Link href="/register" className="font-medium text-primary hover:underline">
-          Create one
+      <CardFooter className="flex-col gap-1 text-center text-sm text-muted-foreground">
+        <span>Need IT help? You don&apos;t need an account.</span>
+        <Link href="/#request" className="font-medium text-primary hover:underline">
+          Submit a request
         </Link>
       </CardFooter>
     </Card>

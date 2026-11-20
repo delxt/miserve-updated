@@ -1,11 +1,10 @@
-import type { Metadata } from "next";
+﻿import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeftIcon, PaperclipIcon, StarIcon } from "lucide-react";
+import { ArrowLeftIcon, PrinterIcon, StarIcon } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { getTicketByCode, getTicketTimeline, staffUsers } from "@/lib/queries";
 import {
-  STATUS_LABELS,
   allowedTransitions,
   canAssign,
   canComment,
@@ -13,27 +12,19 @@ import {
   canView,
   isStaff,
 } from "@/lib/workflow";
-import { fmtBytes, fmtDateTime, initials } from "@/lib/format";
+import { fmtDateTime } from "@/lib/format";
 import { PriorityBadge, StatusBadge } from "@/components/status-badge";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { ActivityList, AttachmentList } from "@/components/ticket-timeline";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { CreatedToast } from "./created-toast";
-import { AssignForm, CommentForm, PriorityForm, RatingForm, StatusActions } from "./ticket-forms";
+import { AssignForm, CommentForm, PriorityForm, RatingForm, StatusActions } from "@/components/ticket-forms";
 
 export async function generateMetadata({ params }: PageProps<"/requests/[code]">): Promise<Metadata> {
   return { title: (await params).code };
 }
-
-const TYPE_TEXT = {
-  created: "submitted the request",
-  comment: "replied",
-  status_change: "changed the status",
-  assignment: "updated the assignment",
-  rating: "rated the service",
-} as const;
 
 export default async function TicketPage({ params, searchParams }: PageProps<"/requests/[code]">) {
   const user = await requireUser();
@@ -55,11 +46,18 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/r
     <div className="flex flex-col gap-6">
       {created && <CreatedToast code={t.code!} />}
       <div className="flex flex-col gap-3">
-        <Button variant="ghost" size="sm" className="w-fit" asChild>
-          <Link href="/requests">
-            <ArrowLeftIcon /> Back to requests
-          </Link>
-        </Button>
+        <div className="flex items-center justify-between gap-2">
+          <Button variant="ghost" size="sm" className="w-fit" asChild>
+            <Link href="/requests">
+              <ArrowLeftIcon /> Back to requests
+            </Link>
+          </Button>
+          <Button variant="outline" size="sm" asChild>
+            <Link href={`/print/${t.code}`} target="_blank">
+              <PrinterIcon /> Print request form
+            </Link>
+          </Button>
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm text-muted-foreground">{t.code}</span>
           <StatusBadge status={t.status} />
@@ -77,27 +75,8 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/r
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
               <p className="whitespace-pre-wrap text-sm leading-relaxed">{t.description}</p>
-              {files.length > 0 && (
-                <>
-                  <Separator />
-                  <div className="flex flex-col gap-2">
-                    <p className="text-sm font-medium">Attachments</p>
-                    <ul className="flex flex-col gap-1">
-                      {files.map((f) => (
-                        <li key={f.id} className="flex items-center gap-2 text-sm">
-                          <PaperclipIcon className="size-4 text-muted-foreground" />
-                          <a href={`/api/attachments/${f.id}`} className="truncate text-primary hover:underline">
-                            {f.fileName}
-                          </a>
-                          <span className="shrink-0 text-xs text-muted-foreground">
-                            {fmtBytes(f.size)} · {f.uploaderName}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </>
-              )}
+              {files.length > 0 && <Separator />}
+              <AttachmentList files={files} />
             </CardContent>
           </Card>
 
@@ -106,49 +85,7 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/r
               <CardTitle className="text-base">Activity</CardTitle>
             </CardHeader>
             <CardContent>
-              <ol className="flex flex-col gap-5">
-                {events.map((e) => (
-                  <li key={e.id} className="flex gap-3">
-                    <Avatar className="size-8">
-                      <AvatarFallback
-                        className={
-                          e.actorRole === "requester" ? "bg-muted text-xs" : "bg-primary/10 text-xs text-primary"
-                        }
-                      >
-                        {initials(e.actorName)}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm">
-                        <span className="font-medium">{e.actorName}</span>{" "}
-                        <span className="text-muted-foreground">{TYPE_TEXT[e.type]}</span>
-                        {e.internal && (
-                          <Badge variant="outline" className="ml-2 border-amber-300 bg-amber-50 text-amber-800">
-                            Internal note
-                          </Badge>
-                        )}
-                      </p>
-                      <p className="text-xs text-muted-foreground">{fmtDateTime(e.createdAt)}</p>
-                      {e.type === "status_change" && e.fromStatus && e.toStatus && (
-                        <p className="mt-1 text-sm">
-                          {STATUS_LABELS[e.fromStatus]} → <span className="font-medium">{STATUS_LABELS[e.toStatus]}</span>
-                        </p>
-                      )}
-                      {e.body && (
-                        <div
-                          className={
-                            e.type === "comment"
-                              ? `mt-2 whitespace-pre-wrap rounded-lg border p-3 text-sm ${e.internal ? "border-amber-200 bg-amber-50/60" : "bg-muted/40"}`
-                              : "mt-1 whitespace-pre-wrap text-sm text-muted-foreground"
-                          }
-                        >
-                          {e.body}
-                        </div>
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ol>
+              <ActivityList events={events} />
               {canComment(user, t) && (
                 <>
                   <Separator className="my-6" />
@@ -206,7 +143,7 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/r
                   {row.requesterType && (
                     <span className="block text-xs capitalize text-muted-foreground">
                       {row.requesterType}
-                      {row.requesterIdNumber ? ` · ${row.requesterIdNumber}` : ""}
+                      {row.requesterIdNumber ? ` Â· ${row.requesterIdNumber}` : ""}
                     </span>
                   )}
                 </dd>
@@ -217,11 +154,11 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/r
                   </>
                 )}
                 <dt className="text-muted-foreground">Contact</dt>
-                <dd>{t.contactNumber || row.requesterPhone || "—"}</dd>
+                <dd>{t.contactNumber || row.requesterPhone || "â€”"}</dd>
                 <dt className="text-muted-foreground">Office</dt>
-                <dd>{row.department ?? "—"}</dd>
+                <dd>{row.department ?? "â€”"}</dd>
                 <dt className="text-muted-foreground">Location</dt>
-                <dd>{t.location || "—"}</dd>
+                <dd>{t.location || "â€”"}</dd>
                 <dt className="text-muted-foreground">Technician</dt>
                 <dd>{row.assigneeName ?? "Not yet assigned"}</dd>
                 <dt className="text-muted-foreground">Filed</dt>
