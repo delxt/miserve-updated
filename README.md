@@ -1,10 +1,10 @@
-# MIServe – Request MIS Support
+# MIServe — Request MIS Support
 
 A rebuild of the MIServe MIS support request system using **Next.js 16** (App Router, server actions), **PostgreSQL** (via Drizzle ORM), **Watermelon UI** components (shadcn registry, Radix + Tailwind 4), and **Vitest** (Vite-powered tests).
 
 ## Features
 
-The public landing page follows the original MIServe page: header, ticket search, "Request MIS Support" hero with live stats, training gallery, services, team, FAQs, contact and the data-privacy footer. It uses the BISU purple palette and GSAP animations (turned off for visitors who prefer reduced motion). The staff pages were designed from scratch.
+The public landing page follows the original MIServe page: header, ticket search, "Request MIS Support" hero with live stats, training gallery, services, team, FAQs, contact and the data-privacy footer. It is styled with the Qyubie UI style (Plus Jakarta Sans, royal purple + golden yellow on a lavender-grey page, soft-shadow white cards, split-screen sign-in, rounded app shell) and GSAP animations (turned off for visitors who prefer reduced motion). The staff pages were designed from scratch.
 
 - **No account needed to ask for help.** The request form is on the landing page. On submit the requester gets:
   - a ticket number like `03032026-7755` (MMDDYYYY-#### in Manila time)
@@ -16,7 +16,7 @@ The public landing page follows the original MIServe page: header, ticket search
   - dashboard, request queue (All / Unassigned / Assigned to me), assignment, status workflow, internal notes and priority
   - filing a request on behalf of a walk-in or caller
   - reports with CSV export
-- **Workflow:** Pending → Assigned → In Progress → On Hold → Resolved → Closed (or Cancelled). On Hold and Cancelled need a reason from staff.
+- **Workflow:** Pending ? Assigned ? In Progress ? On Hold ? Resolved ? Closed (or Cancelled). On Hold and Cancelled need a reason from staff.
 - **Admin:**
   - users, offices and categories
   - **Landing page** editor (`/admin/site`): contact email, Facebook link, team members with photos, FAQs, and gallery albums with photos

@@ -38,7 +38,7 @@ export function AttachmentList({
       <ul className="flex flex-col gap-1">
         {files.map((f) => (
           <li key={f.id} className="flex items-center gap-2 text-sm">
-            <PaperclipIcon className="size-4 shrink-0 text-muted-foreground" />
+            <PaperclipIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
             <a
               href={`/api/attachments/${f.id}${trackKey ? `?key=${encodeURIComponent(trackKey)}` : ""}`}
               className="truncate text-primary hover:underline"
@@ -73,7 +73,7 @@ export function ActivityList({ events }: { events: TimelineEvent[] }) {
                 {staff && <span className="ml-1 text-xs text-primary">(MIS)</span>}{" "}
                 <span className="text-muted-foreground">{TYPE_TEXT[e.type]}</span>
                 {e.internal && (
-                  <Badge variant="outline" className="ml-2 border-amber-300 bg-amber-50 text-amber-800">
+                  <Badge variant="warning" className="ml-2">
                     Internal note
                   </Badge>
                 )}
@@ -88,7 +88,7 @@ export function ActivityList({ events }: { events: TimelineEvent[] }) {
                 <div
                   className={
                     e.type === "comment"
-                      ? `mt-2 whitespace-pre-wrap rounded-lg border p-3 text-sm ${e.internal ? "border-amber-200 bg-amber-50/60" : "bg-muted/40"}`
+                      ? `mt-2 whitespace-pre-wrap rounded-lg border p-3 text-sm ${e.internal ? "border-amber-200 bg-amber-50" : "bg-muted/40"}`
                       : "mt-1 whitespace-pre-wrap text-sm text-muted-foreground"
                   }
                 >

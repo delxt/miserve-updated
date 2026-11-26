@@ -1,4 +1,4 @@
-﻿import type { Metadata } from "next";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeftIcon, PrinterIcon, StarIcon } from "lucide-react";
@@ -49,12 +49,12 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/r
         <div className="flex items-center justify-between gap-2">
           <Button variant="ghost" size="sm" className="w-fit" asChild>
             <Link href="/requests">
-              <ArrowLeftIcon /> Back to requests
+              <ArrowLeftIcon aria-hidden /> Back to requests
             </Link>
           </Button>
           <Button variant="outline" size="sm" asChild>
             <Link href={`/print/${t.code}`} target="_blank">
-              <PrinterIcon /> Print request form
+              <PrinterIcon aria-hidden /> Print request form
             </Link>
           </Button>
         </div>
@@ -62,7 +62,7 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/r
           <span className="text-sm text-muted-foreground">{t.code}</span>
           <StatusBadge status={t.status} />
           <PriorityBadge priority={t.priority} />
-          <Badge variant="outline">{row.category}</Badge>
+          <Badge variant="secondary">{row.category}</Badge>
         </div>
         <h1 className="text-2xl font-semibold tracking-tight">{t.subject}</h1>
       </div>
@@ -143,7 +143,7 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/r
                   {row.requesterType && (
                     <span className="block text-xs capitalize text-muted-foreground">
                       {row.requesterType}
-                      {row.requesterIdNumber ? ` Â· ${row.requesterIdNumber}` : ""}
+                      {row.requesterIdNumber ? ` · ${row.requesterIdNumber}` : ""}
                     </span>
                   )}
                 </dd>
@@ -154,11 +154,11 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/r
                   </>
                 )}
                 <dt className="text-muted-foreground">Contact</dt>
-                <dd>{t.contactNumber || row.requesterPhone || "â€”"}</dd>
+                <dd>{t.contactNumber || row.requesterPhone || "—"}</dd>
                 <dt className="text-muted-foreground">Office</dt>
-                <dd>{row.department ?? "â€”"}</dd>
+                <dd>{row.department ?? "—"}</dd>
                 <dt className="text-muted-foreground">Location</dt>
-                <dd>{t.location || "â€”"}</dd>
+                <dd>{t.location || "—"}</dd>
                 <dt className="text-muted-foreground">Technician</dt>
                 <dd>{row.assigneeName ?? "Not yet assigned"}</dd>
                 <dt className="text-muted-foreground">Filed</dt>

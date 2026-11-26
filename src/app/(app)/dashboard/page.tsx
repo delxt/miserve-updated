@@ -1,6 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PlusIcon } from "lucide-react";
+import {
+  ArchiveIcon,
+  CircleCheckIcon,
+  HourglassIcon,
+  InboxIcon,
+  PauseCircleIcon,
+  PlusIcon,
+  UserCheckIcon,
+  WrenchIcon,
+} from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { recentTickets, statusCounts, type TicketScope } from "@/lib/queries";
 import { OPEN_STATUSES, STATUS_LABELS, isStaff, type Status } from "@/lib/workflow";
@@ -12,46 +21,64 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 
 export const metadata: Metadata = { title: "Dashboard" };
 
-const CARD_STATUSES: Status[] = ["pending", "assigned", "in_progress", "on_hold", "resolved", "closed"];
+const TILES: { status: Status; icon: React.ElementType; tint: string }[] = [
+  { status: "pending", icon: HourglassIcon, tint: "bg-amber-50 text-amber-700" },
+  { status: "assigned", icon: UserCheckIcon, tint: "bg-brand-purple-soft text-brand-purple" },
+  { status: "in_progress", icon: WrenchIcon, tint: "bg-sky-50 text-sky-800" },
+  { status: "on_hold", icon: PauseCircleIcon, tint: "bg-amber-50 text-amber-700" },
+  { status: "resolved", icon: CircleCheckIcon, tint: "bg-emerald-50 text-emerald-700" },
+  { status: "closed", icon: ArchiveIcon, tint: "bg-muted text-muted-foreground" },
+];
 
-async function StatGrid({ counts, scope }: { counts: Record<Status, number>; scope: TicketScope }) {
+const TILE =
+  "rounded-lg bg-card p-5 shadow-[0_8px_30px_-12px_rgba(16,24,40,0.12)] ring-1 ring-black/[0.04] transition-[translate,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-[0_14px_40px_-14px_rgba(16,24,40,0.22)] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none";
+
+function StatGrid({ counts, scope }: { counts: Record<Status, number>; scope: TicketScope }) {
   const open = OPEN_STATUSES.reduce((n, s) => n + counts[s], 0);
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-7">
-      <Link href={`/requests?scope=${scope}&status=open`} className="col-span-2 sm:col-span-3 lg:col-span-1">
-        <Card className="h-full gap-1 border-primary/30 bg-primary text-primary-foreground transition-opacity hover:opacity-95">
-          <CardContent>
-            <p className="text-xs opacity-80">Open</p>
-            <p className="text-3xl font-semibold">{open}</p>
-          </CardContent>
-        </Card>
+    <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <Link
+        href={`/requests?scope=${scope}&status=open`}
+        className="col-span-2 rounded-lg bg-linear-to-br from-brand-purple via-brand-purple-500 to-brand-purple-400 p-5 text-white shadow-sm transition-[translate,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+      >
+        <div className="flex items-center justify-between">
+          <p className="text-sm font-medium text-white/80">Open requests</p>
+          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/15">
+            <InboxIcon className="h-4 w-4" aria-hidden />
+          </span>
+        </div>
+        <p className="mt-1 text-3xl font-bold">{open}</p>
+        <p className="mt-1 text-xs text-white/75">Not yet resolved or closed</p>
       </Link>
-      {CARD_STATUSES.map((s) => (
-        <Link key={s} href={`/requests?scope=${scope}&status=${s}`}>
-          <Card className="h-full gap-1 transition-colors hover:border-primary/40">
-            <CardContent>
-              <p className="text-xs text-muted-foreground">{STATUS_LABELS[s]}</p>
-              <p className="text-2xl font-semibold">{counts[s]}</p>
-            </CardContent>
-          </Card>
+      {TILES.map(({ status, icon: Icon, tint }) => (
+        <Link key={status} href={`/requests?scope=${scope}&status=${status}`} className={TILE}>
+          <div className="flex items-center justify-between">
+            <p className="text-sm font-medium text-muted-foreground">{STATUS_LABELS[status]}</p>
+            <span className={`flex h-9 w-9 items-center justify-center rounded-lg ${tint}`}>
+              <Icon className="h-4 w-4" aria-hidden />
+            </span>
+          </div>
+          <p className="mt-1 text-2xl font-bold text-foreground sm:text-3xl">{counts[status]}</p>
         </Link>
       ))}
     </div>
   );
 }
 
-async function RecentList({
+function RecentList({
   title,
   description,
   rows,
   href,
   showRequester,
+  empty,
 }: {
   title: string;
   description: string;
   rows: Awaited<ReturnType<typeof recentTickets>>;
   href: string;
   showRequester?: boolean;
+  empty: string;
 }) {
   return (
     <Card>
@@ -64,27 +91,39 @@ async function RecentList({
           </Button>
         </CardAction>
       </CardHeader>
-      <CardContent className="flex flex-col divide-y">
-        {rows.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">Nothing here yet.</p>}
-        {rows.map((t) => (
-          <Link
-            key={t.code}
-            href={`/requests/${t.code}`}
-            className="group flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:gap-4"
-          >
-            <span className="min-w-0 flex-1">
-              <span className="block truncate font-medium group-hover:text-primary">{t.subject}</span>
-              <span className="block truncate text-xs text-muted-foreground">
-                {t.code}
-                {showRequester ? ` · ${t.requesterName}` : ""} · {fmtDateTime(t.createdAt)}
-              </span>
+      <CardContent>
+        {rows.length === 0 ? (
+          <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border px-6 py-10 text-center">
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-purple/10 text-brand-purple">
+              <InboxIcon className="h-5 w-5" aria-hidden />
             </span>
-            <span className="flex shrink-0 items-center gap-2">
-              <PriorityBadge priority={t.priority} />
-              <StatusBadge status={t.status} />
-            </span>
-          </Link>
-        ))}
+            <p className="font-semibold">All clear</p>
+            <p className="text-sm text-muted-foreground">{empty}</p>
+          </div>
+        ) : (
+          <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
+            {rows.map((t) => (
+              <li key={t.code}>
+                <Link
+                  href={`/requests/${t.code}`}
+                  className="group flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 text-sm hover:bg-muted/60"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-medium text-foreground group-hover:text-primary">{t.subject}</p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {t.code}
+                      {showRequester ? ` · ${t.requesterName}` : ""} · {fmtDateTime(t.createdAt)}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <PriorityBadge priority={t.priority} />
+                    <StatusBadge status={t.status} />
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
       </CardContent>
     </Card>
   );
@@ -102,7 +141,7 @@ export default async function DashboardPage() {
         <PageHeader title={`Hello, ${first}`} description="Here is the status of your MIS support requests.">
           <Button asChild>
             <Link href="/requests/new">
-              <PlusIcon /> New request
+              <PlusIcon aria-hidden /> New request
             </Link>
           </Button>
         </PageHeader>
@@ -113,6 +152,7 @@ export default async function DashboardPage() {
             description="Most recently updated first."
             rows={recent}
             href="/requests?scope=mine"
+            empty="You haven't sent a request yet."
           />
         </div>
       </>
@@ -138,7 +178,7 @@ export default async function DashboardPage() {
         </Button>
         <Button asChild>
           <Link href="/requests/new">
-            <PlusIcon /> New request
+            <PlusIcon aria-hidden /> New request
           </Link>
         </Button>
       </PageHeader>
@@ -151,6 +191,7 @@ export default async function DashboardPage() {
             rows={unassigned}
             href="/requests?scope=unassigned"
             showRequester
+            empty="Every open request has a technician."
           />
           <RecentList
             title="Assigned to me"
@@ -158,6 +199,7 @@ export default async function DashboardPage() {
             rows={assigned}
             href="/requests?scope=assigned"
             showRequester
+            empty="Take one from the unassigned queue to get started."
           />
         </div>
       </div>

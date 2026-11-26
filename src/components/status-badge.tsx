@@ -1,27 +1,27 @@
 import { Badge } from "@/components/ui/badge";
-import { cn } from "@/lib/utils";
 import { PRIORITY_LABELS, STATUS_LABELS, type Priority, type Status } from "@/lib/workflow";
 
-const STATUS_STYLE: Record<Status, string> = {
-  pending: "bg-amber-50 text-amber-800 border-amber-200",
-  assigned: "bg-sky-50 text-sky-800 border-sky-200",
-  in_progress: "bg-blue-50 text-blue-800 border-blue-200",
-  on_hold: "bg-orange-50 text-orange-800 border-orange-200",
-  resolved: "bg-emerald-50 text-emerald-800 border-emerald-200",
-  closed: "bg-zinc-100 text-zinc-700 border-zinc-200",
-  cancelled: "bg-rose-50 text-rose-700 border-rose-200",
-};
+// Soft-tint pills: brand = in the MIS queue, amber = waiting, green = done, red = stopped.
+const STATUS_VARIANT = {
+  pending: "warning",
+  assigned: "default",
+  in_progress: "info",
+  on_hold: "warning",
+  resolved: "success",
+  closed: "secondary",
+  cancelled: "destructive",
+} as const satisfies Record<Status, string>;
 
-const PRIORITY_STYLE: Record<Priority, string> = {
-  low: "bg-zinc-50 text-zinc-600 border-zinc-200",
-  normal: "bg-slate-50 text-slate-700 border-slate-200",
-  high: "bg-orange-50 text-orange-800 border-orange-200",
-  urgent: "bg-red-600 text-white border-red-600",
-};
+const PRIORITY_VARIANT = {
+  low: "secondary",
+  normal: "secondary",
+  high: "warning",
+  urgent: "destructive",
+} as const satisfies Record<Priority, string>;
 
 export function StatusBadge({ status, className }: { status: Status; className?: string }) {
   return (
-    <Badge variant="outline" className={cn(STATUS_STYLE[status], className)}>
+    <Badge variant={STATUS_VARIANT[status]} className={className}>
       {STATUS_LABELS[status]}
     </Badge>
   );
@@ -29,7 +29,7 @@ export function StatusBadge({ status, className }: { status: Status; className?:
 
 export function PriorityBadge({ priority, className }: { priority: Priority; className?: string }) {
   return (
-    <Badge variant="outline" className={cn(PRIORITY_STYLE[priority], className)}>
+    <Badge variant={PRIORITY_VARIANT[priority]} className={className}>
       {PRIORITY_LABELS[priority]}
     </Badge>
   );

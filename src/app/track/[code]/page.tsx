@@ -31,9 +31,9 @@ export default async function TrackTicketPage({ params, searchParams }: PageProp
     return (
       <PublicShell>
         <div className="mx-auto max-w-xl px-4 py-16 text-center">
-          <h1 className="text-2xl font-bold text-ink">This tracking link is not valid</h1>
+          <h1 className="text-2xl font-bold text-foreground">This tracking link is not valid</h1>
           <p className="mt-2 text-muted-foreground">You can still check the status with your ticket number.</p>
-          <Button asChild className="mt-6 bg-brand-700 hover:bg-brand-800">
+          <Button asChild className="mt-6">
             <Link href={`/track?no=${encodeURIComponent(code)}`}>Check status</Link>
           </Button>
         </div>
@@ -53,7 +53,7 @@ export default async function TrackTicketPage({ params, searchParams }: PageProp
         {isNew && (
           <Card className="border-emerald-200 bg-emerald-50/60">
             <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center">
-              <CircleCheckBigIcon className="size-10 shrink-0 text-emerald-600" />
+              <CircleCheckBigIcon className="size-10 shrink-0 text-emerald-600" aria-hidden />
               <div className="flex-1">
                 <p className="text-lg font-bold text-emerald-900">Your request was submitted!</p>
                 <p className="text-sm text-emerald-900/80">
@@ -72,13 +72,13 @@ export default async function TrackTicketPage({ params, searchParams }: PageProp
               <span className="text-sm text-muted-foreground">Ticket No. {t.code}</span>
               <StatusBadge status={t.status} />
               <PriorityBadge priority={t.priority} />
-              <Badge variant="outline">{row.category}</Badge>
+              <Badge variant="secondary">{row.category}</Badge>
             </div>
-            <h1 className="text-2xl font-bold tracking-tight text-ink">{t.subject}</h1>
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">{t.subject}</h1>
           </div>
           <Button variant="outline" asChild>
             <Link href={`/print/${t.code}?key=${encodeURIComponent(key)}`} target="_blank">
-              <PrinterIcon /> Print request form
+              <PrinterIcon aria-hidden /> Print request form
             </Link>
           </Button>
         </div>

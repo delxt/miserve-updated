@@ -16,7 +16,7 @@ export function UnlockForm({ code }: { code: string }) {
         <Label htmlFor="unlock-email">Email used on the request</Label>
         <div className="flex gap-2">
           <Input id="unlock-email" name="email" type="email" required autoComplete="email" className="flex-1" />
-          <SubmitButton pending={pending} pendingText="Checking…" className="bg-brand-700 hover:bg-brand-800">
+          <SubmitButton pending={pending} pendingText="Checking…">
             View details
           </SubmitButton>
         </div>

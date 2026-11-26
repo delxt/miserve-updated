@@ -32,24 +32,24 @@ export default async function TrackSearchPage({ searchParams }: PageProps<"/trac
     <PublicShell>
       <div className="mx-auto flex max-w-2xl flex-col gap-6 px-4 py-12">
         <div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-ink">Track your ticket</h1>
+          <h1 className="text-3xl font-extrabold tracking-tight text-foreground">Track your ticket</h1>
           <p className="mt-2 text-muted-foreground">Enter the ticket number you received when you submitted your request.</p>
         </div>
 
         <form action="/track" method="get" role="search" className="flex gap-2">
           <div className="relative flex-1">
-            <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
             <Input
               name="no"
               defaultValue={input}
               required
               inputMode="numeric"
               placeholder="e.g. 03032026-7755"
-              className="h-11 bg-white pl-9"
+              className="bg-card pl-9"
               aria-label="Ticket number"
             />
           </div>
-          <Button type="submit" className="h-11 bg-brand-700 px-5 hover:bg-brand-800">
+          <Button type="submit" className="h-11 px-5">
             Search
           </Button>
         </form>
@@ -74,7 +74,7 @@ export default async function TrackSearchPage({ searchParams }: PageProps<"/trac
 
         {summary && (
           <>
-            <Card className="border-brand-100">
+            <Card className="border-border">
               <CardHeader>
                 <CardDescription>Ticket No.</CardDescription>
                 <CardTitle className="flex flex-wrap items-center gap-3 text-2xl">
@@ -117,7 +117,7 @@ export default async function TrackSearchPage({ searchParams }: PageProps<"/trac
 
         <p className="text-sm text-muted-foreground">
           Don&apos;t have a ticket yet?{" "}
-          <Link href="/#request" className="font-medium text-brand-600 underline">
+          <Link href="/#request" className="font-medium text-brand-purple-400 underline">
             Submit a request
           </Link>
           .

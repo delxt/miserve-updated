@@ -31,7 +31,7 @@ function Row({ label, value, wide }: { label: string; value: React.ReactNode; wi
 function Box({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="border border-zinc-500">
-      <h2 className="border-b border-zinc-500 bg-brand-800 px-2 py-1 text-xs font-bold tracking-wide text-white uppercase print:bg-zinc-800">
+      <h2 className="border-b border-zinc-500 bg-brand-purple px-2 py-1 text-xs font-bold tracking-wide text-white uppercase print:bg-brand-midnight">
         {title}
       </h2>
       <div className="grid grid-cols-2 [&>*:nth-last-child(-n+1)]:border-b-0">{children}</div>
@@ -42,7 +42,7 @@ function Box({ title, children }: { title: string; children: React.ReactNode }) 
 function Sign({ label, name }: { label: string; name?: string | null }) {
   return (
     <div className="flex flex-col items-center gap-1 text-center">
-      <div className="h-8 w-full border-b border-zinc-700 text-sm leading-8 font-semibold uppercase">{name ?? ""}</div>
+      <div className="h-8 w-full border-b border-white/10 text-sm leading-8 font-semibold uppercase">{name ?? ""}</div>
       <span className="text-[11px] text-zinc-600">{label}</span>
     </div>
   );
@@ -73,12 +73,12 @@ export default async function PrintPage({ params, searchParams }: PageProps<"/pr
   ]);
 
   return (
-    <div className="min-h-screen bg-zinc-200 py-8 print:bg-white print:py-0">
+    <div className="min-h-screen bg-border py-8 print:bg-white print:py-0">
       <div className="no-print mx-auto mb-4 flex max-w-[210mm] justify-end gap-2 px-4">
         <PrintButton />
       </div>
       <article className="mx-auto flex max-w-[210mm] flex-col gap-4 bg-white p-[12mm] text-zinc-900 shadow-lg print:max-w-none print:p-0 print:shadow-none">
-        <header className="flex items-center gap-4 border-b-2 border-brand-800 pb-3">
+        <header className="flex items-center gap-4 border-b-2 border-brand-purple pb-3">
           <Seal size={64} />
           <div className="flex-1 text-center">
             <p className="text-xs">Republic of the Philippines</p>

@@ -40,7 +40,7 @@ export function CreateUserDialog({ departments }: { departments: Dept[] }) {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button>
-          <PlusIcon /> Add user
+          <PlusIcon aria-hidden /> Add user
         </Button>
       </DialogTrigger>
       <DialogContent>

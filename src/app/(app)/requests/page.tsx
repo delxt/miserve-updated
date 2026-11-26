@@ -26,7 +26,7 @@ function one(v: string | string[] | undefined) {
 }
 
 const selectClass =
-  "h-9 rounded-md border border-input bg-background px-3 text-sm shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
+  "h-11 rounded-lg border border-input bg-card px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm";
 
 export default async function RequestsPage({ searchParams }: PageProps<"/requests">) {
   const user = await requireUser();
@@ -70,20 +70,20 @@ export default async function RequestsPage({ searchParams }: PageProps<"/request
       >
         <Button asChild>
           <Link href="/requests/new">
-            <PlusIcon /> New request
+            <PlusIcon aria-hidden /> New request
           </Link>
         </Button>
       </PageHeader>
 
       {staff && (
-        <div className="mb-4 flex flex-wrap gap-1 rounded-lg border bg-background p-1">
+        <div className="mb-4 flex w-fit max-w-full flex-wrap gap-1 rounded-lg bg-muted p-1">
           {SCOPES.map((s) => (
             <Link
               key={s.value}
               href={qs({ scope: s.value, page: undefined })}
               className={cn(
-                "rounded-md px-3 py-1.5 text-sm font-medium",
-                filters.scope === s.value ? "bg-primary text-primary-foreground" : "hover:bg-accent",
+                "rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                filters.scope === s.value ? "bg-card text-brand-purple shadow-sm" : "text-muted-foreground hover:text-foreground",
               )}
             >
               {s.label}
@@ -96,8 +96,8 @@ export default async function RequestsPage({ searchParams }: PageProps<"/request
         <CardContent className="px-4">
           <form className="flex flex-col gap-2 md:flex-row md:items-center" action="/requests">
             <input type="hidden" name="scope" value={filters.scope} />
-            <div className="relative flex-1">
-              <SearchIcon className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            <div className="relative min-w-0 flex-1 md:min-w-64">
+              <SearchIcon className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
               <Input
                 name="q"
                 defaultValue={filters.q}
@@ -149,7 +149,7 @@ export default async function RequestsPage({ searchParams }: PageProps<"/request
         </CardContent>
       </Card>
 
-      <Card className="mt-4 py-0">
+      <Card className="mt-4 overflow-hidden py-0">
         <Table>
           <TableHeader>
             <TableRow>

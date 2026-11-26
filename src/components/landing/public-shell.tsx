@@ -7,7 +7,7 @@ import { SiteHeader } from "./site-header";
 export async function PublicShell({ children }: { children: React.ReactNode }) {
   const [user, settings] = await Promise.all([getCurrentUser(), getSettings()]);
   return (
-    <div className="flex min-h-screen flex-col bg-brand-50/40">
+    <div className="flex min-h-screen flex-col bg-background">
       <SiteHeader signedIn={!!user} />
       <main className="flex-1">{children}</main>
       <SiteFooter settings={settings} />

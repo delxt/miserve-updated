@@ -10,9 +10,9 @@ export function Faq({ items }: { items: { id: number; question: string; answer: 
         <AccordionItem
           key={f.id}
           value={String(f.id)}
-          className="rounded-lg border bg-white px-5 shadow-xs last:border-b data-[state=open]:border-brand-300"
+          className="rounded-lg bg-card px-5 shadow-[0_8px_30px_-12px_rgba(16,24,40,0.12)] ring-1 ring-black/[0.04] last:border-b-0 data-[state=open]:ring-brand-purple-300"
         >
-          <AccordionTrigger className="text-base font-semibold text-ink hover:no-underline">{f.question}</AccordionTrigger>
+          <AccordionTrigger className="text-base font-semibold text-foreground hover:no-underline">{f.question}</AccordionTrigger>
           <AccordionContent className="whitespace-pre-line text-muted-foreground">{f.answer}</AccordionContent>
         </AccordionItem>
       ))}

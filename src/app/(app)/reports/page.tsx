@@ -52,7 +52,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
       <PageHeader title="Reports" description="Summary of MIS support requests filed in the selected period.">
         <Button variant="outline" asChild>
           <a href={`/api/reports/export?from=${range.fromStr}&to=${range.toStr}`}>
-            <DownloadIcon /> Export CSV
+            <DownloadIcon aria-hidden /> Export CSV
           </a>
         </Button>
       </PageHeader>

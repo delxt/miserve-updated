@@ -1,56 +1,57 @@
+/* MIServe — Qyubie UI style (Tailwind v4 + shadcn tokens). Light theme only.
+   Font: Plus Jakarta Sans, loaded in src/app/layout.tsx as --font-app-sans. */
+
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
+/* Light-only: nothing ever sets .dark, so dark: utilities stay inert. */
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --color-brand-950: var(--brand-950);
-  --color-brand-900: var(--brand-900);
-  --color-brand-800: var(--brand-800);
-  --color-brand-700: var(--brand-700);
-  --color-brand-600: var(--brand-600);
-  --color-brand-500: var(--brand-500);
-  --color-brand-300: var(--brand-300);
-  --color-brand-100: var(--brand-100);
-  --color-brand-50: var(--brand-50);
-  --color-accent-light: var(--accent-light);
-  --color-ink: var(--ink);
-  --color-footer: var(--footer);
+  --font-sans: var(--font-app-sans);
+  --font-heading: var(--font-sans);
+
+  --color-brand-midnight: var(--brand-midnight);
+  --color-brand-purple: var(--brand-purple);
+  --color-brand-purple-deep: var(--brand-purple-deep);
+  --color-brand-purple-soft: var(--brand-purple-soft);
+  --color-brand-purple-500: var(--brand-purple-500);
+  --color-brand-purple-400: var(--brand-purple-400);
+  --color-brand-purple-300: var(--brand-purple-300);
+  --color-brand-gold: var(--brand-gold);
+  --color-brand-gold-hover: var(--brand-gold-hover);
+  --color-brand-gold-soft: var(--brand-gold-soft);
+  --color-success: var(--brand-success);
+  --color-warning: var(--brand-warning);
+  --color-coral: var(--brand-coral);
+  --color-info: var(--brand-info);
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  /* small controls ~6-8px, buttons/inputs/cards 10px, big containers ~18-22px, shell ~26px */
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -61,51 +62,51 @@
 }
 
 :root {
-  /* MIServe purple palette (from the original site) */
-  --brand-950: #1e0333;
-  --brand-900: #2b0548;
-  --brand-800: #3b0764;
-  --brand-700: #4a0d6e;
-  --brand-600: #6b1fa0;
-  --brand-500: #7e22ce;
-  --brand-300: #d8b4fe;
-  --brand-100: #f3e8ff;
-  --brand-50: #faf5ff;
-  --accent-light: #c77dff;
-  --ink: #2a0a45;
-  --footer: #1f2229;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: #4a0d6e;
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: #7e22ce;
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
+  /* Brand: Midnight + Royal Purple + Golden Yellow. Purple = brand/interactive;
+     gold = high-attention CTAs and achievements only. */
+  --brand-midnight: #15112e;
+  --brand-purple: #211470;
+  --brand-purple-deep: var(--brand-midnight);
+  --brand-purple-500: #33258a;
+  --brand-purple-400: #5a46c7;
+  --brand-purple-300: #806ee0;
+  --brand-purple-soft: #ece9fa;
+
+  --brand-gold: #fcb101;
+  --brand-gold-hover: #ffbf2e;
+  --brand-gold-soft: #fff4d6;
+
+  /* Supporting palette: icons, badges, progress, status. Not whole cards. */
+  --brand-success: #218b62;
+  --brand-warning: #d98b00;
+  --brand-coral: #c94a4a;
+  --brand-info: #4267b2;
+
+  /* Soft lavender-grey page so white cards read as panels. */
+  --background: #f8f9fc;
+  --foreground: var(--brand-midnight);
+  --card: #ffffff;
+  --card-foreground: var(--brand-midnight);
+  --popover: #ffffff;
+  --popover-foreground: var(--brand-midnight);
+  --primary: var(--brand-purple);
+  --primary-foreground: #ffffff;
+  --secondary: #f1f3f6;
+  --secondary-foreground: var(--brand-midnight);
+  --muted: #f1f3f6;
+  --muted-foreground: #6f6b7d;
+  --accent: var(--brand-purple-soft);
+  --accent-foreground: var(--brand-purple);
+  --destructive: var(--brand-coral);
+  --border: #e7e5ee;
+  --input: #e7e5ee;
+  --ring: var(--brand-purple);
+  --chart-1: var(--brand-purple);
+  --chart-2: var(--brand-gold);
+  --chart-3: var(--brand-purple-400);
+  --chart-4: var(--brand-success);
+  --chart-5: var(--brand-purple-300);
   --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: #4a0d6e;
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
 }
 
 @layer base {
@@ -115,20 +116,150 @@
   body {
     @apply bg-background text-foreground;
   }
-  button:not(:disabled), [role="button"]:not(:disabled) {
-    cursor: pointer;
-  }
   html {
     @apply font-sans;
   }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
 }
+
+/* Pages fade in gently (class="page-enter" on each page wrapper). */
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.page-enter {
+  animation: page-enter 180ms ease-out;
+}
+
+/* Form error shake. */
+@keyframes shake {
+  10%,
+  90% {
+    transform: translateX(-1px);
+  }
+  20%,
+  80% {
+    transform: translateX(2px);
+  }
+  30%,
+  50%,
+  70% {
+    transform: translateX(-4px);
+  }
+  40%,
+  60% {
+    transform: translateX(4px);
+  }
+}
+.animate-shake {
+  animation: shake 0.5s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+/* Brand panels: drifting shapes and content rising in one after another. */
+@keyframes brand-float-a {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(-18px, 22px);
+  }
+}
+@keyframes brand-float-b {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+  50% {
+    transform: translate(24px, -16px) scale(1.04);
+  }
+}
+@keyframes brand-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.brand-float-a {
+  animation: brand-float-a 9s ease-in-out infinite;
+}
+.brand-float-b {
+  animation: brand-float-b 12s ease-in-out infinite;
+}
+.brand-rise {
+  animation: brand-rise 600ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+/* Gold shimmer for the highlighted word in a hero heading. */
+@keyframes brand-shimmer {
+  to {
+    background-position: -200% center;
+  }
+}
+.brand-shimmer {
+  background-image: linear-gradient(
+    100deg,
+    var(--brand-gold) 20%,
+    var(--brand-gold-hover) 35%,
+    color-mix(in oklab, var(--brand-gold) 85%, #ff7a00) 50%,
+    var(--brand-gold) 65%
+  );
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: brand-shimmer 6s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-enter,
+  .animate-shake,
+  .brand-float-a,
+  .brand-float-b,
+  .brand-rise,
+  .brand-shimmer {
+    animation: none;
+  }
+}
+
+/* iPhone Safari zooms in on focus when a field's text is under 16px. Unlayered on
+   purpose so it outranks text-sm utilities. */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  select,
+  textarea,
+  [contenteditable="true"] {
+    font-size: 16px;
+  }
+}
+
+/* ---- MIServe extras ---- */
+
 @media (prefers-reduced-motion: no-preference) {
   html {
     scroll-behavior: smooth;
   }
+  /* Landing hero: hidden until GSAP fades it in. */
+  .hero-item {
+    opacity: 0;
+    transform: translateY(16px);
+  }
 }
 
-/* Sections linked from the header sit below the sticky bar. */
+/* Sections linked from the sticky header sit below it. */
 [id] {
   scroll-margin-top: 5rem;
 }
@@ -144,13 +275,5 @@
   }
   body {
     background: white !important;
-  }
-}
-
-/* Hero entrance: hidden until GSAP fades it in (only when motion is allowed). */
-@media (prefers-reduced-motion: no-preference) {
-  .hero-item {
-    opacity: 0;
-    transform: translateY(16px);
   }
 }

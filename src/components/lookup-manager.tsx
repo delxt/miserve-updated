@@ -23,13 +23,13 @@ function RowForm({ kind, row, extraLabel }: { kind: "department" | "category"; r
         <select
           name="active"
           defaultValue={String(row.active)}
-          className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+          className="h-11 rounded-lg border border-input bg-card px-3 text-base md:text-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 outline-none"
           aria-label="Visible"
         >
           <option value="true">Active</option>
           <option value="false">Hidden</option>
         </select>
-        <Badge variant="outline" title="Requests using this">
+        <Badge variant="secondary" title="Requests using this">
           {row.uses}
         </Badge>
       </div>

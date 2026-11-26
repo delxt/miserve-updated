@@ -55,7 +55,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
         <CardContent className="px-4">
           <form className="flex gap-2">
             <div className="relative flex-1">
-              <SearchIcon className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+              <SearchIcon className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
               <Input name="q" defaultValue={q} placeholder="Search name, email or ID number" className="pl-9" />
             </div>
             <Button type="submit" variant="secondary">
@@ -88,18 +88,18 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
                 </TableCell>
                 <TableCell className="hidden md:table-cell">{u.department ?? "—"}</TableCell>
                 <TableCell>
-                  <Badge variant={u.role === "requester" ? "outline" : "secondary"}>{ROLE_LABEL[u.role]}</Badge>
+                  <Badge variant={u.role === "requester" ? "secondary" : "default"}>{ROLE_LABEL[u.role]}</Badge>
                   {u.requesterType && (
                     <span className="ml-2 text-xs capitalize text-muted-foreground">{u.requesterType}</span>
                   )}
                 </TableCell>
                 <TableCell className="hidden sm:table-cell">
                   {u.active ? (
-                    <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-800">
+                    <Badge variant="success">
                       Active
                     </Badge>
                   ) : (
-                    <Badge variant="outline" className="border-rose-200 bg-rose-50 text-rose-700">
+                    <Badge variant="destructive">
                       Deactivated
                     </Badge>
                   )}

@@ -28,7 +28,7 @@ export default async function SiteContentPage() {
       <PageHeader title="Landing page" description="Edit what visitors see on the public MIServe page.">
         <Button variant="outline" asChild>
           <Link href="/" target="_blank">
-            <ExternalLinkIcon /> View page
+            <ExternalLinkIcon aria-hidden /> View page
           </Link>
         </Button>
       </PageHeader>

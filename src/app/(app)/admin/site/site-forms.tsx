@@ -21,7 +21,7 @@ import { initials } from "@/lib/format";
 import type { SiteSettings } from "@/lib/public-content";
 import type { ActionState } from "@/lib/action-state";
 
-const selectCls = "h-9 rounded-md border border-input bg-background px-2 text-sm";
+const selectCls = "h-11 rounded-lg border border-input bg-card px-3 text-base md:text-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 outline-none";
 
 function ActiveSelect({ value }: { value: boolean }) {
   return (
@@ -51,7 +51,7 @@ function DeleteButton({
     >
       <input type="hidden" name="id" value={id} />
       <Button type="submit" variant="ghost" size="icon" disabled={pending} aria-label={`Remove ${label}`}>
-        <Trash2Icon className="text-destructive" />
+        <Trash2Icon className="text-destructive" aria-hidden />
       </Button>
     </form>
   );
@@ -101,7 +101,7 @@ export function TeamForm({ member }: { member?: Member }) {
         // eslint-disable-next-line @next/next/no-img-element
         <img src={`/media/${member.photoPath}`} alt="" className="size-12 shrink-0 rounded-full object-cover" />
       ) : (
-        <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-brand-100 text-sm font-bold text-brand-700">
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-brand-purple-soft text-sm font-bold text-brand-purple">
           {member ? initials(member.name) : "+"}
         </span>
       )}
@@ -200,7 +200,7 @@ export function PhotoThumb({ id, path }: { id: number; path: string }) {
   return (
     <div className="relative">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={`/media/${path}`} alt="" className="size-20 rounded-md object-cover" />
+      <img src={`/media/${path}`} alt="" className="size-20 rounded-lg object-cover" />
       <form action={run} className="absolute -top-2 -right-2">
         <input type="hidden" name="id" value={id} />
         <button
@@ -209,7 +209,7 @@ export function PhotoThumb({ id, path }: { id: number; path: string }) {
           aria-label="Remove photo"
           className="rounded-full bg-destructive p-1 text-white shadow hover:opacity-90"
         >
-          <XIcon className="size-3" />
+          <XIcon className="size-3" aria-hidden />
         </button>
       </form>
     </div>

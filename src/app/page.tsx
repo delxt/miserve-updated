@@ -25,7 +25,7 @@ export default async function Home() {
   ]);
 
   return (
-    <div className="flex min-h-screen flex-col bg-white">
+    <div className="flex min-h-screen flex-col bg-background">
       <noscript>
         <style>{`.hero-item{opacity:1!important;transform:none!important}`}</style>
       </noscript>
@@ -34,13 +34,14 @@ export default async function Home() {
         <main>
           <Hero stats={stats} />
 
-          <section id="request" className="bg-brand-50/40 py-20">
+          <section id="request" className="bg-background py-20">
             <div className="mx-auto max-w-5xl px-4">
               <SectionTitle
-                title="Submit a Support Request"
-                sub="No account needed. Fill in the form and you'll get a ticket number you can use to follow your request."
+                eyebrow="Ask for help"
+                title="Send a support request"
+                sub="No account needed. Fill in the form and you'll get a ticket number right away, so you can follow your request."
               />
-              <Card data-reveal className="border-brand-100 shadow-xl shadow-brand-700/5">
+              <Card data-reveal className="rounded-2xl">
                 <CardContent className="p-5 sm:p-8">
                   <RequestForm
                     categories={categories}
@@ -54,11 +55,12 @@ export default async function Home() {
           </section>
 
           {albums.length > 0 && (
-            <section id="gallery" className="bg-white py-20">
+            <section id="gallery" className="bg-card py-20">
               <div className="mx-auto max-w-6xl px-4">
                 <SectionTitle
-                  title="Training Gallery"
-                  sub="Explore our conducted IT training sessions and workshops. Click on any album to view the photos."
+                  eyebrow="Trainings"
+                  title="Training gallery"
+                  sub="IT trainings and workshops we have run. Open an album to see the photos."
                 />
                 <Gallery albums={albums} />
               </div>
@@ -69,9 +71,9 @@ export default async function Home() {
           <Team members={team} />
 
           {faqs.length > 0 && (
-            <section id="faq" className="bg-white py-20">
+            <section id="faq" className="py-20">
               <div className="mx-auto max-w-3xl px-4">
-                <SectionTitle title="Frequently Asked Questions" />
+                <SectionTitle eyebrow="Help center" title="Frequently asked questions" />
                 <div data-reveal>
                   <Faq items={faqs} />
                 </div>

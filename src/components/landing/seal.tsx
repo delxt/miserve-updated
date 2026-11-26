@@ -25,7 +25,7 @@ export function Seal({ size, className, priority }: { size: number; className?: 
       aria-label="BISU logo placeholder"
       style={{ width: size, height: size }}
       className={cn(
-        "inline-flex shrink-0 items-center justify-center rounded-full border-[3px] border-amber-400 bg-brand-800 font-bold text-amber-300",
+        "inline-flex shrink-0 items-center justify-center rounded-full border-[3px] border-brand-gold bg-brand-purple font-bold text-brand-gold",
         className,
       )}
     >

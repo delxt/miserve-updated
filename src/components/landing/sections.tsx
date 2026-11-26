@@ -9,11 +9,15 @@ import {
 } from "lucide-react";
 import { initials } from "@/lib/format";
 
-export function SectionTitle({ title, sub }: { title: string; sub?: string }) {
+const CARD =
+  "rounded-lg bg-card shadow-[0_8px_30px_-12px_rgba(16,24,40,0.12)] ring-1 ring-black/[0.04]";
+
+export function SectionTitle({ eyebrow, title, sub }: { eyebrow?: string; title: string; sub?: string }) {
   return (
     <div data-reveal className="mx-auto mb-10 max-w-2xl text-center">
-      <h2 className="text-3xl font-extrabold tracking-tight text-ink">{title}</h2>
-      {sub && <p className="mt-3 text-muted-foreground">{sub}</p>}
+      {eyebrow && <p className="text-xs font-bold tracking-widest text-brand-purple-400 uppercase">{eyebrow}</p>}
+      <h2 className="mt-2 text-3xl font-extrabold text-foreground sm:text-4xl">{title}</h2>
+      {sub && <p className="mx-auto mt-3 max-w-2xl text-muted-foreground">{sub}</p>}
     </div>
   );
 }
@@ -21,52 +25,54 @@ export function SectionTitle({ title, sub }: { title: string; sub?: string }) {
 const SERVICES = [
   {
     icon: MonitorIcon,
-    title: "Hardware Support",
-    text: "Computer repairs, maintenance, and hardware troubleshooting services for optimal performance.",
+    title: "Hardware support",
+    text: "Computer repairs, maintenance and troubleshooting so your equipment keeps working.",
   },
   {
     icon: NetworkIcon,
-    title: "Network Services",
-    text: "Internet connectivity issues, network setup, and wifi troubleshooting assistance.",
+    title: "Network & internet",
+    text: "No connection, slow Wi-Fi, LAN cables, network setup and access points.",
   },
   {
     icon: AppWindowIcon,
-    title: "Software Support",
-    text: "Software installation, updates, and technical assistance for various applications.",
+    title: "Software support",
+    text: "Installing and updating programs, and help when an application misbehaves.",
   },
   {
     icon: UserCogIcon,
-    title: "Account Management",
-    text: "Help with school accounts, email setup, and password recovery services.",
+    title: "Account management",
+    text: "School accounts, email setup and password recovery.",
   },
   {
     icon: PresentationIcon,
-    title: "IT Training",
-    text: "Basic IT training and guidance for students, faculty, and staff members.",
+    title: "IT training",
+    text: "Basic IT training and guidance for students, faculty and staff.",
   },
   {
     icon: ServerCogIcon,
-    title: "System Support",
-    text: "Support for school systems, databases, and educational platforms.",
+    title: "System support",
+    text: "Help with school systems, databases and learning platforms.",
   },
 ];
 
 export function Services() {
   return (
-    <section id="services" className="bg-white py-20">
+    <section id="services" className="py-20">
       <div className="mx-auto max-w-6xl px-4">
-        <SectionTitle title="Our Services" sub="What the MIS office can help you with." />
-        <div data-stagger className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <SectionTitle eyebrow="What we do" title="Our services" sub="Here's what the MIS office can help you with." />
+        <div data-stagger className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {SERVICES.map((s) => (
             <div
               key={s.title}
-              className="group flex flex-col items-center rounded-xl border border-zinc-100 bg-white p-7 text-center shadow-sm transition-[translate,box-shadow,border-color] duration-300 hover:-translate-y-1 hover:border-brand-300 hover:shadow-lg hover:shadow-brand-500/10"
+              className={`${CARD} group flex gap-4 p-6 transition-[translate,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_40px_-14px_rgba(16,24,40,0.22)]`}
             >
-              <span className="flex size-14 items-center justify-center rounded-full bg-brand-800 text-white transition-transform duration-300 group-hover:scale-110">
-                <s.icon className="size-6" />
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-brand-purple-soft text-brand-purple">
+                <s.icon className="size-5" aria-hidden />
               </span>
-              <h3 className="mt-5 text-lg font-semibold text-ink">{s.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{s.text}</p>
+              <div>
+                <h3 className="text-base font-semibold text-foreground">{s.title}</h3>
+                <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{s.text}</p>
+              </div>
             </div>
           ))}
         </div>
@@ -82,32 +88,32 @@ export function Team({
 }) {
   if (!members.length) return null;
   return (
-    <section id="team" className="bg-brand-50/40 py-20">
+    <section id="team" className="bg-card py-20">
       <div className="mx-auto max-w-6xl px-4">
-        <SectionTitle title="Our Team" sub="The people behind MIS support at BISU Candijay." />
-        <div data-stagger className="flex flex-wrap justify-center gap-6">
+        <SectionTitle eyebrow="Our team" title="The people behind MIServe" sub="Your requests go straight to them." />
+        <div data-stagger className="flex flex-wrap justify-center gap-4">
           {members.map((m) => (
             <div
               key={m.id}
-              className="flex w-full flex-col items-center rounded-xl bg-white p-7 text-center shadow-sm transition-shadow hover:shadow-lg sm:w-[calc(50%-12px)] lg:w-[calc(33.333%-16px)]"
+              className={`${CARD} flex w-full flex-col items-center p-6 text-center sm:w-[calc(50%-8px)] lg:w-[calc(33.333%-11px)]`}
             >
               {m.photoPath ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={`/media/${m.photoPath}`}
                   alt={m.name}
-                  className="size-24 rounded-full border-4 border-brand-300 object-cover"
+                  className="size-20 rounded-full object-cover ring-4 ring-brand-purple-soft"
                 />
               ) : (
                 <span
                   aria-hidden
-                  className="flex size-24 items-center justify-center rounded-full border-4 border-brand-300 bg-linear-to-br from-brand-100 to-white text-2xl font-bold text-brand-700"
+                  className="flex size-20 items-center justify-center rounded-full bg-brand-purple-soft text-xl font-bold text-brand-purple"
                 >
                   {initials(m.name)}
                 </span>
               )}
-              <p className="mt-5 text-lg font-extrabold text-ink uppercase">{m.name}</p>
-              <p className="mt-1 text-sm font-medium text-brand-600">{m.position}</p>
+              <p className="mt-4 text-base font-bold text-foreground">{m.name}</p>
+              <p className="mt-0.5 text-sm text-muted-foreground">{m.position}</p>
             </div>
           ))}
         </div>
@@ -118,15 +124,18 @@ export function Team({
 
 export function Assistance({ email }: { email: string }) {
   return (
-    <section className="bg-white pb-20">
+    <section className="px-4 pb-20">
       <div
         data-reveal
-        className="mx-auto flex max-w-3xl flex-col items-center gap-4 rounded-2xl bg-linear-to-br from-brand-800 to-brand-600 px-6 py-10 text-center text-white shadow-xl shadow-brand-700/20"
+        className="relative mx-auto flex max-w-3xl flex-col items-center gap-3 overflow-hidden rounded-2xl bg-linear-to-br from-brand-purple via-brand-purple-500 to-brand-purple-400 px-6 py-10 text-center text-white"
       >
-        <MailIcon className="size-8" />
-        <h2 className="text-2xl font-bold">Need Immediate Assistance?</h2>
-        <p className="text-white">
-          You can also reach us directly at{" "}
+        <span aria-hidden className="brand-float-a absolute -top-20 -right-16 h-56 w-56 rounded-full bg-white/10" />
+        <span className="relative flex size-12 items-center justify-center rounded-full bg-white/15">
+          <MailIcon className="size-5" aria-hidden />
+        </span>
+        <h2 className="relative text-2xl font-extrabold">Need help right away?</h2>
+        <p className="relative text-white/90">
+          Email the MIS office at{" "}
           <a href={`mailto:${email}`} className="font-semibold underline underline-offset-4">
             {email}
           </a>

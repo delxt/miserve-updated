@@ -25,7 +25,7 @@ function reached(status: Status, assigned: boolean) {
 /** Simple progress tracker so people can see where their request is. */
 export function StatusSteps({ status, assigned }: { status: Status; assigned: boolean }) {
   if (status === "cancelled") {
-    return <p className="rounded-md bg-rose-50 px-3 py-2 text-sm text-rose-700">This request was cancelled.</p>;
+    return <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">This request was cancelled.</p>;
   }
   const at = reached(status, assigned);
   return (
@@ -35,22 +35,22 @@ export function StatusSteps({ status, assigned }: { status: Status; assigned: bo
         return (
           <li key={label} className="flex flex-col items-center gap-1.5 text-center">
             <div className="flex w-full items-center">
-              <span className={cn("h-0.5 flex-1", i === 0 ? "invisible" : done ? "bg-brand-600" : "bg-zinc-200")} />
+              <span className={cn("h-px flex-1", i === 0 ? "invisible" : done ? "bg-brand-purple" : "bg-border")} />
               <span
                 className={cn(
-                  "flex size-7 shrink-0 items-center justify-center rounded-full border-2 text-xs font-bold",
-                  done ? "border-brand-600 bg-brand-600 text-white" : "border-zinc-300 bg-white text-zinc-400",
-                  i === at && "ring-4 ring-brand-100",
+                  "flex size-7 shrink-0 items-center justify-center rounded-full border-2 text-[11px] font-bold",
+                  done ? "border-brand-purple bg-brand-purple text-white" : "border border-border bg-card text-muted-foreground",
+                  i === at && "ring-4 ring-brand-purple-soft",
                 )}
                 aria-current={i === at ? "step" : undefined}
               >
-                {done ? <CheckIcon className="size-4" /> : i + 1}
+                {done ? <CheckIcon className="size-4" aria-hidden /> : i + 1}
               </span>
               <span
-                className={cn("h-0.5 flex-1", i === STEPS.length - 1 ? "invisible" : i < at ? "bg-brand-600" : "bg-zinc-200")}
+                className={cn("h-px flex-1", i === STEPS.length - 1 ? "invisible" : i < at ? "bg-brand-purple" : "bg-border")}
               />
             </div>
-            <span className={cn("text-[11px] leading-tight sm:text-xs", done ? "font-medium text-ink" : "text-muted-foreground")}>
+            <span className={cn("text-[11px] leading-tight font-semibold sm:text-xs", done ? "text-foreground" : "text-muted-foreground")}>
               {label}
               {i === 2 && status === "on_hold" ? " (on hold)" : ""}
             </span>

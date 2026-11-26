@@ -17,8 +17,8 @@ export function CopyLink({ path }: { path: string }) {
     }
   }
   return (
-    <Button type="button" variant="outline" onClick={copy} className="shrink-0 bg-white">
-      {copied ? <CheckIcon /> : <CopyIcon />}
+    <Button type="button" variant="outline" onClick={copy} className="shrink-0 bg-card">
+      {copied ? <CheckIcon aria-hidden /> : <CopyIcon aria-hidden />}
       {copied ? "Copied!" : "Copy tracking link"}
     </Button>
   );

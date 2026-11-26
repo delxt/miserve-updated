@@ -28,11 +28,11 @@ function Step({ n, title, hint, children }: { n: number; title: string; hint: st
     <fieldset className="grid gap-5 md:grid-cols-[220px_1fr] md:gap-8">
       <legend className="sr-only">{title}</legend>
       <div className="flex items-start gap-3">
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-700 text-sm font-bold text-white">
+        <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-purple text-xs font-bold text-white">
           {n}
         </span>
         <div>
-          <p className="font-semibold text-ink">{title}</p>
+          <p className="text-base font-semibold text-foreground">{title}</p>
           <p className="mt-0.5 text-sm text-muted-foreground">{hint}</p>
         </div>
       </div>
@@ -55,8 +55,8 @@ function Field({
   children: React.ReactNode;
 }) {
   return (
-    <div className={cn("grid content-start gap-2", className)}>
-      <Label htmlFor={htmlFor}>
+    <div className={cn("flex flex-col gap-1.5", className)}>
+      <Label htmlFor={htmlFor} className="text-sm font-medium">
         {label}
         {optional && <span className="font-normal text-muted-foreground">(optional)</span>}
       </Label>
@@ -126,8 +126,8 @@ export function RequestForm({
         <Field label="Contact number" htmlFor="phone" optional>
           <Input id="phone" name="phone" type="tel" autoComplete={onBehalf ? "off" : "tel"} maxLength={30} placeholder="09XX XXX XXXX" />
         </Field>
-        <div className="grid gap-2 sm:col-span-2">
-          <Label id="requesterType-label">{onBehalf ? "They are a" : "I am a"}</Label>
+        <div className="flex flex-col gap-1.5 sm:col-span-2">
+          <Label id="requesterType-label" className="text-sm font-medium">{onBehalf ? "They are a" : "I am a"}</Label>
           <RadioGroup
             name="requesterType"
             required
@@ -138,7 +138,7 @@ export function RequestForm({
               <Label
                 key={t.value}
                 htmlFor={`type-${t.value}`}
-                className="flex cursor-pointer items-center gap-2 rounded-lg border bg-background px-3 py-2.5 text-sm font-medium transition-colors hover:border-brand-500 has-[[data-state=checked]]:border-brand-600 has-[[data-state=checked]]:bg-brand-50"
+                className="flex h-11 cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm font-medium transition-colors hover:border-brand-purple-300 hover:bg-muted has-[[data-state=checked]]:border-brand-purple has-[[data-state=checked]]:bg-brand-purple-soft has-[[data-state=checked]]:text-brand-purple"
               >
                 <RadioGroupItem id={`type-${t.value}`} value={t.value} />
                 {t.label}
@@ -197,16 +197,16 @@ export function RequestForm({
       </Step>
 
       <Step n={3} title="Attachments & consent" hint="Screenshots help a lot. Then agree to the privacy notice.">
-        <div className="grid gap-2 sm:col-span-2">
-          <Label htmlFor="attachments">
+        <div className="flex flex-col gap-1.5 sm:col-span-2">
+          <Label htmlFor="attachments" className="text-sm font-medium">
             Photos or documents <span className="font-normal text-muted-foreground">(optional)</span>
           </Label>
           <label
             htmlFor="attachments"
-            className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-brand-300 bg-brand-50/50 px-4 py-6 text-center transition-colors hover:border-brand-500 hover:bg-brand-50"
+            className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-brand-purple-300 bg-brand-purple-soft/40 px-4 py-6 text-center transition-colors hover:border-brand-purple hover:bg-brand-purple-soft focus-within:ring-3 focus-within:ring-ring/50"
           >
-            <FileUpIcon className="size-6 text-brand-600" />
-            <span className="text-sm font-medium text-ink">Click to choose files</span>
+            <span className="flex size-10 items-center justify-center rounded-full bg-brand-purple/10 text-brand-purple"><FileUpIcon className="size-5" aria-hidden /></span>
+            <span className="text-sm font-semibold text-foreground">Choose photos or files</span>
             <span className="text-xs text-muted-foreground">
               Images, PDF, Word or Excel · up to {maxFiles} files, {maxMb} MB each
             </span>
@@ -222,13 +222,13 @@ export function RequestForm({
             onChange={(e) => syncFiles(e.target.files)}
           />
           {files.length > 0 && (
-            <ul className="flex flex-col gap-1.5">
+            <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
               {files.map((f, i) => (
                 <li
                   key={`${f.name}-${i}`}
                   className={cn(
-                    "flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm",
-                    (f.size > maxMb * 1024 * 1024 || i >= maxFiles) && "border-destructive text-destructive",
+                    "flex items-center justify-between gap-2 px-3 py-2 text-sm",
+                    (f.size > maxMb * 1024 * 1024 || i >= maxFiles) && "bg-red-50 text-red-700",
                   )}
                 >
                   <span className="truncate">{f.name}</span>
@@ -237,10 +237,10 @@ export function RequestForm({
                     <button
                       type="button"
                       onClick={() => removeFile(i)}
-                      className="rounded p-0.5 hover:bg-muted"
+                      className="flex size-8 items-center justify-center rounded-lg hover:bg-muted"
                       aria-label={`Remove ${f.name}`}
                     >
-                      <XIcon className="size-4" />
+                      <XIcon className="size-4" aria-hidden />
                     </button>
                   </span>
                 </li>
@@ -248,16 +248,16 @@ export function RequestForm({
             </ul>
           )}
         </div>
-        <label className="flex items-start gap-3 rounded-lg border bg-brand-50/40 p-4 text-sm sm:col-span-2">
+        <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-border bg-muted/40 px-3 py-3 text-sm sm:col-span-2">
           <Checkbox name="consent" required className="mt-0.5" />
           <span>
-            <span className="flex items-center gap-1.5 font-medium text-ink">
-              <ShieldCheckIcon className="size-4 text-brand-600" /> Data privacy consent
+            <span className="flex items-center gap-1.5 font-medium text-foreground">
+              <ShieldCheckIcon className="size-4 text-brand-purple" aria-hidden /> Data privacy consent
             </span>
             <span className="mt-1 block text-muted-foreground">
               {onBehalf ? "The requester agrees" : "I agree"} that MIServe may use these details only to handle this
               support request, in line with the Data Privacy Act of 2012 (RA 10173).{" "}
-              <Link href="/privacy" target="_blank" className="text-brand-600 underline">
+              <Link href="/privacy" target="_blank" className="font-medium text-brand-purple underline">
                 Read the notice
               </Link>
             </span>
@@ -272,10 +272,10 @@ export function RequestForm({
         <SubmitButton
           pending={pending}
           pendingText="Submitting…"
-          size="lg"
-          className="bg-brand-700 px-8 hover:bg-brand-800"
+          variant="gold"
+          className="px-8"
         >
-          Submit request
+          Send my request
         </SubmitButton>
       </div>
     </form>

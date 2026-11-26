@@ -13,19 +13,19 @@ import type { SiteSettings } from "@/lib/public-content";
 export function SiteFooter({ settings }: { settings: SiteSettings }) {
   const year = new Date().getFullYear();
   return (
-    <footer className="bg-footer text-zinc-300">
+    <footer className="bg-brand-midnight text-white/80">
       <div className="mx-auto max-w-6xl px-4 py-12">
         <div className="grid gap-10 sm:grid-cols-3">
           <div>
             <p className="text-xl font-extrabold text-white">MIServe</p>
-            <p className="mt-2 text-sm text-zinc-400">
+            <p className="mt-2 text-sm text-white/60">
               {settings.officeName}
               <br />
               {settings.campusName}
             </p>
           </div>
           <div>
-            <p className="font-semibold text-white">Quick Links</p>
+            <p className="text-xs font-bold tracking-widest text-white uppercase">Quick links</p>
             <ul className="mt-3 flex flex-col gap-2 text-sm">
               <li>
                 <Link href="/#request" className="hover:text-white">
@@ -49,17 +49,17 @@ export function SiteFooter({ settings }: { settings: SiteSettings }) {
               </li>
               <li>
                 <Link href="/login" className="hover:text-white">
-                  Staff login
+                  Staff sign in
                 </Link>
               </li>
             </ul>
           </div>
           <div>
-            <p className="font-semibold text-white">Contact Us</p>
+            <p className="text-xs font-bold tracking-widest text-white uppercase">Contact us</p>
             <ul className="mt-3 flex flex-col gap-2 text-sm">
               <li>
                 <a href={`mailto:${settings.contactEmail}`} className="inline-flex items-center gap-2 hover:text-white">
-                  <MailIcon className="size-4" /> {settings.contactEmail}
+                  <MailIcon className="size-4" aria-hidden /> {settings.contactEmail}
                 </a>
               </li>
               {settings.facebookUrl && (
@@ -70,7 +70,7 @@ export function SiteFooter({ settings }: { settings: SiteSettings }) {
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-2 hover:text-white"
                   >
-                    <FacebookIcon className="size-4" /> Facebook Page
+                    <FacebookIcon className="size-4" aria-hidden /> Facebook Page
                   </a>
                 </li>
               )}
@@ -78,21 +78,21 @@ export function SiteFooter({ settings }: { settings: SiteSettings }) {
           </div>
         </div>
 
-        <div className="mt-10 rounded-lg border border-zinc-700 p-4">
-          <p className="text-sm font-semibold text-accent-light">Guidelines on Data Collection &amp; Privacy</p>
-          <p className="mt-2 text-xs leading-relaxed text-zinc-400">
+        <div className="mt-10 rounded-lg bg-white/5 p-4 ring-1 ring-white/10">
+          <p className="text-sm font-semibold text-white">Guidelines on Data Collection &amp; Privacy</p>
+          <p className="mt-2 text-xs leading-relaxed text-white/60">
             MIServe collects only the necessary personal information to process IT support requests and improve our
             services. All data is handled in accordance with the Philippine Data Privacy Act of 2012 (RA 10173). Your
             information is kept confidential, used solely for support purposes, and is not shared with unauthorized
             parties. You have the right to access, correct, or request deletion of your data. For concerns, contact{" "}
-            <a href={`mailto:${settings.contactEmail}`} className="text-accent-light underline">
+            <a href={`mailto:${settings.contactEmail}`} className="text-white underline">
               {settings.contactEmail}
             </a>
             .
           </p>
         </div>
 
-        <div className="mt-8 border-t border-zinc-700 pt-6 text-xs text-zinc-400">
+        <div className="mt-8 border-t border-white/10 pt-6 text-xs text-white/60">
           <p>© {year} MIServe | BISU Candijay</p>
           <p className="mt-1">Developed by: MIS Team BISU Candijay</p>
         </div>

@@ -32,9 +32,9 @@ export function Gallery({ albums }: { albums: Album[] }) {
                 setIndex(0);
               }}
               disabled={!a.photos.length}
-              className="group overflow-hidden rounded-xl bg-white text-left shadow-sm transition-[translate,box-shadow,border-color] duration-300 hover:-translate-y-1 hover:shadow-lg focus-visible:ring-[3px] focus-visible:ring-brand-500/50 focus-visible:outline-none disabled:cursor-default disabled:hover:translate-y-0"
+              className="group overflow-hidden rounded-lg bg-card text-left shadow-[0_8px_30px_-12px_rgba(16,24,40,0.12)] ring-1 ring-black/[0.04] transition-[translate,box-shadow,border-color] duration-300 hover:-translate-y-1 hover:shadow-lg focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-default disabled:hover:translate-y-0"
             >
-              <div className="relative aspect-[4/3] overflow-hidden bg-brand-100">
+              <div className="relative aspect-[4/3] overflow-hidden bg-brand-purple-soft">
                 {cover ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
@@ -43,17 +43,17 @@ export function Gallery({ albums }: { albums: Album[] }) {
                     className="size-full object-cover transition-transform duration-500 group-hover:scale-105"
                   />
                 ) : (
-                  <div className="flex size-full flex-col items-center justify-center gap-2 text-brand-600">
-                    <ImagesIcon className="size-8" />
+                  <div className="flex size-full flex-col items-center justify-center gap-2 text-brand-purple-400">
+                    <ImagesIcon className="size-8" aria-hidden />
                     <span className="text-xs">Photos coming soon</span>
                   </div>
                 )}
-                <span className="absolute top-3 right-3 rounded-full bg-brand-600 px-2.5 py-1 text-xs font-semibold text-white">
+                <span className="absolute top-3 right-3 rounded-full bg-brand-purple-400 px-2.5 py-1 text-xs font-semibold text-white">
                   {a.photos.length} {a.photos.length === 1 ? "Photo" : "Photos"}
                 </span>
               </div>
               <div className="p-4">
-                <p className="font-semibold text-ink">{a.title}</p>
+                <p className="font-semibold text-foreground">{a.title}</p>
                 {a.heldOn && <p className="mt-0.5 text-xs text-muted-foreground">{a.heldOn}</p>}
               </div>
             </button>
@@ -86,17 +86,17 @@ export function Gallery({ albums }: { albums: Album[] }) {
                           type="button"
                           aria-label="Previous photo"
                           onClick={() => setIndex((i) => (i - 1 + open.photos.length) % open.photos.length)}
-                          className="absolute top-1/2 left-2 -translate-y-1/2 rounded-full bg-white/90 p-2 shadow hover:bg-white"
+                          className="absolute top-1/2 left-2 -translate-y-1/2 rounded-full bg-card/90 p-2 shadow hover:bg-card"
                         >
-                          <ChevronLeftIcon className="size-5" />
+                          <ChevronLeftIcon className="size-5" aria-hidden />
                         </button>
                         <button
                           type="button"
                           aria-label="Next photo"
                           onClick={() => setIndex((i) => (i + 1) % open.photos.length)}
-                          className="absolute top-1/2 right-2 -translate-y-1/2 rounded-full bg-white/90 p-2 shadow hover:bg-white"
+                          className="absolute top-1/2 right-2 -translate-y-1/2 rounded-full bg-card/90 p-2 shadow hover:bg-card"
                         >
-                          <ChevronRightIcon className="size-5" />
+                          <ChevronRightIcon className="size-5" aria-hidden />
                         </button>
                       </>
                     )}

@@ -5,7 +5,6 @@ import { useFormStatus } from "react-dom";
 import { toast } from "sonner";
 import { Loader2Icon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import type { ActionState } from "@/lib/action-state";
 
 export function SubmitButton({
@@ -18,7 +17,7 @@ export function SubmitButton({
   const pending = pendingProp ?? status.pending;
   return (
     <Button type="submit" {...props} disabled={pending || props.disabled}>
-      {pending && <Loader2Icon className="animate-spin" />}
+      {pending && <Loader2Icon className="animate-spin" aria-hidden />}
       {pending && pendingText ? pendingText : children}
     </Button>
   );
@@ -39,9 +38,13 @@ export function keepValuesOnSubmit(action: (form: FormData) => void) {
 export function FormError({ state }: { state: ActionState }) {
   if (!state?.error) return null;
   return (
-    <Alert variant="destructive">
-      <AlertDescription>{state.error}</AlertDescription>
-    </Alert>
+    <p
+      key={state.error}
+      role="alert"
+      className="animate-shake rounded-lg bg-red-50 px-3 py-2 text-center text-sm text-red-700"
+    >
+      {state.error}
+    </p>
   );
 }
 
