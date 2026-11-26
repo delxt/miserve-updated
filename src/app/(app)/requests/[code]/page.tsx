@@ -15,6 +15,7 @@ import {
 import { fmtDateTime } from "@/lib/format";
 import { PriorityBadge, StatusBadge } from "@/components/status-badge";
 import { ActivityList, AttachmentList } from "@/components/ticket-timeline";
+import { LegacyFields } from "@/components/legacy-fields";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -75,6 +76,7 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/r
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
               <p className="whitespace-pre-wrap text-sm leading-relaxed">{t.description}</p>
+              <LegacyFields ticket={t} />
               {files.length > 0 && <Separator />}
               <AttachmentList files={files} />
             </CardContent>

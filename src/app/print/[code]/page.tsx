@@ -109,7 +109,14 @@ export default async function PrintPage({ params, searchParams }: PageProps<"/pr
         </Box>
 
         <Box title="Request details">
-          <Row label="Type of problem" value={row.category} />
+          <Row
+            label="Type of problem"
+            value={
+              t.requestTypes
+                ? [...(JSON.parse(t.requestTypes) as string[]), t.requestTypeSpecify].filter(Boolean).join(", ")
+                : row.category
+            }
+          />
           <Row label="Urgency" value={PRIORITY_LABELS[t.priority]} />
           <Row label="Subject" value={t.subject} wide />
           <Row label="Description" value={t.description} wide />
@@ -121,7 +128,9 @@ export default async function PrintPage({ params, searchParams }: PageProps<"/pr
           <Row label="Technician" value={row.assigneeName} />
           <Row label="Date resolved" value={t.resolvedAt ? fmtDate(t.resolvedAt) : ""} />
           <Row label="Date closed" value={t.closedAt ? fmtDate(t.closedAt) : ""} />
-          <Row label="Action taken" value={resolution?.body} wide />
+          <Row label="Action taken" value={t.actionTaken ?? resolution?.body} wide />
+          {t.furtherActions && <Row label="Further actions" value={t.furtherActions} wide />}
+          {t.remarks && <Row label="Remarks" value={t.remarks} wide />}
           <Row label="Rating" value={t.rating ? `${t.rating} / 5${t.feedback ? ` — ${t.feedback}` : ""}` : ""} wide />
         </Box>
 

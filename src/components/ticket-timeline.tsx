@@ -71,7 +71,9 @@ export function ActivityList({ events }: { events: TimelineEvent[] }) {
               <p className="text-sm">
                 <span className="font-medium">{e.actorName}</span>
                 {staff && <span className="ml-1 text-xs text-primary">(MIS)</span>}{" "}
-                <span className="text-muted-foreground">{TYPE_TEXT[e.type]}</span>
+                <span className="text-muted-foreground">
+                  {e.type === "status_change" && e.fromStatus === e.toStatus ? "updated the request" : TYPE_TEXT[e.type]}
+                </span>
                 {e.internal && (
                   <Badge variant="warning" className="ml-2">
                     Internal note
@@ -79,7 +81,7 @@ export function ActivityList({ events }: { events: TimelineEvent[] }) {
                 )}
               </p>
               <p className="text-xs text-muted-foreground">{fmtDateTime(e.createdAt)}</p>
-              {e.type === "status_change" && e.fromStatus && e.toStatus && (
+              {e.type === "status_change" && e.fromStatus && e.toStatus && e.fromStatus !== e.toStatus && (
                 <p className="mt-1 text-sm">
                   {STATUS_LABELS[e.fromStatus]} → <span className="font-medium">{STATUS_LABELS[e.toStatus]}</span>
                 </p>

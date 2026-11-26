@@ -9,6 +9,7 @@ import { allowedTransitions, canComment, canRate, type Actor } from "@/lib/workf
 import { PublicShell } from "@/components/landing/public-shell";
 import { PriorityBadge, StatusBadge } from "@/components/status-badge";
 import { ActivityList, AttachmentList } from "@/components/ticket-timeline";
+import { LegacyFields } from "@/components/legacy-fields";
 import { CommentForm, RatingForm, StatusActions } from "@/components/ticket-forms";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -97,6 +98,7 @@ export default async function TrackTicketPage({ params, searchParams }: PageProp
               </CardHeader>
               <CardContent className="flex flex-col gap-4">
                 <p className="text-sm leading-relaxed whitespace-pre-wrap">{t.description}</p>
+                <LegacyFields ticket={t} />
                 {files.length > 0 && <Separator />}
                 <AttachmentList files={files} trackKey={key} />
               </CardContent>

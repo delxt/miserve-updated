@@ -42,6 +42,9 @@ export const categories = pgTable("categories", {
   id: serial("id").primaryKey(),
   name: text("name").notNull().unique(),
   description: text("description"),
+  // Request types are two levels in the original MIServe (e.g. Network › Setup).
+  parentId: integer("parent_id"),
+  sortOrder: integer("sort_order").notNull().default(0),
   active: boolean("active").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -103,6 +106,13 @@ export const tickets = pgTable(
     assignedToId: uuid("assigned_to_id").references(() => users.id),
     rating: integer("rating"),
     feedback: text("feedback"),
+    // From the original MIServe: every request type picked (JSON array of names),
+    // the "Others" text, and the MIS office's action taken / further actions / remarks.
+    requestTypes: text("request_types"),
+    requestTypeSpecify: text("request_type_specify"),
+    actionTaken: text("action_taken"),
+    furtherActions: text("further_actions"),
+    remarks: text("remarks"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     resolvedAt: timestamp("resolved_at", { withTimezone: true }),
