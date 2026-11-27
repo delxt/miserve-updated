@@ -5,6 +5,11 @@ import { usePathname, useSearchParams } from "next/navigation";
 import {
   BarChart3Icon,
   Building2Icon,
+  CalendarCheckIcon,
+  ClipboardCheckIcon,
+  KeyRoundIcon,
+  MessagesSquareIcon,
+  MonitorSmartphoneIcon,
   FolderTreeIcon,
   GlobeIcon,
   InboxIcon,
@@ -20,7 +25,16 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/co
 import { cn } from "@/lib/utils";
 import type { Role } from "@/lib/workflow";
 
-type Item = { href: string; label: string; icon: React.ElementType; roles?: Role[]; match?: (p: string, s: URLSearchParams) => boolean };
+type Item = {
+  href: string;
+  label: string;
+  icon: React.ElementType;
+  roles?: Role[];
+  match?: (p: string, s: URLSearchParams) => boolean;
+  /** Key into the badge counts (unread messages, pending requests). */
+  badge?: string;
+};
+export type NavBadges = Record<string, number>;
 
 const SECTIONS: { title?: string; roles?: Role[]; items: Item[] }[] = [
   {
@@ -46,6 +60,10 @@ const SECTIONS: { title?: string; roles?: Role[]; items: Item[] }[] = [
         icon: ListChecksIcon,
         match: (p, s) => p === "/requests" && ["all", "assigned", "unassigned"].includes(s.get("scope") ?? ""),
       },
+      { href: "/messages", label: "Messages", icon: MessagesSquareIcon, badge: "messages" },
+      { href: "/equipment", label: "Equipment", icon: MonitorSmartphoneIcon },
+      { href: "/maintenance", label: "Maintenance schedule", icon: CalendarCheckIcon },
+      { href: "/checklists", label: "ICT checklists", icon: ClipboardCheckIcon },
       { href: "/reports", label: "Reports", icon: BarChart3Icon },
     ],
   },
@@ -54,6 +72,7 @@ const SECTIONS: { title?: string; roles?: Role[]; items: Item[] }[] = [
     roles: ["admin"],
     items: [
       { href: "/admin/users", label: "Users", icon: UsersIcon },
+      { href: "/admin/password-requests", label: "Password requests", icon: KeyRoundIcon, badge: "resets" },
       { href: "/admin/departments", label: "Offices", icon: Building2Icon },
       { href: "/admin/categories", label: "Categories", icon: FolderTreeIcon },
       { href: "/admin/site", label: "Landing page", icon: GlobeIcon },
@@ -62,7 +81,7 @@ const SECTIONS: { title?: string; roles?: Role[]; items: Item[] }[] = [
   { items: [{ href: "/profile", label: "My Profile", icon: UserCogIcon }] },
 ];
 
-function NavLinks({ role, onNavigate }: { role: Role; onNavigate?: () => void }) {
+function NavLinks({ role, badges, onNavigate }: { role: Role; badges?: NavBadges; onNavigate?: () => void }) {
   const pathname = usePathname();
   const search = useSearchParams();
   return (
@@ -93,7 +112,13 @@ function NavLinks({ role, onNavigate }: { role: Role; onNavigate?: () => void })
                 )}
               >
                 <Icon className="size-4" aria-hidden />
-                {item.label}
+                <span className="flex-1">{item.label}</span>
+                {item.badge && (badges?.[item.badge] ?? 0) > 0 && (
+                  <span className="rounded-full bg-brand-purple px-1.5 py-px text-[11px] font-bold text-white">
+                    {badges![item.badge] > 99 ? "99+" : badges![item.badge]}
+                    <span className="sr-only"> new</span>
+                  </span>
+                )}
               </Link>
             );
           })}
@@ -103,11 +128,11 @@ function NavLinks({ role, onNavigate }: { role: Role; onNavigate?: () => void })
   );
 }
 
-export function SidebarNav({ role }: { role: Role }) {
-  return <NavLinks role={role} />;
+export function SidebarNav({ role, badges }: { role: Role; badges?: NavBadges }) {
+  return <NavLinks role={role} badges={badges} />;
 }
 
-export function MobileNav({ role }: { role: Role }) {
+export function MobileNav({ role, badges }: { role: Role; badges?: NavBadges }) {
   return (
     <Sheet>
       <SheetTrigger asChild>
@@ -119,7 +144,7 @@ export function MobileNav({ role }: { role: Role }) {
         <SheetHeader className="px-0">
           <SheetTitle className="text-brand-purple">MIServe</SheetTitle>
         </SheetHeader>
-        <NavLinks role={role} />
+        <NavLinks role={role} badges={badges} />
       </SheetContent>
     </Sheet>
   );

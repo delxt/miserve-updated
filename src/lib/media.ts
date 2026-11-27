@@ -29,7 +29,7 @@ export function imageFiles(form: FormData, field: string): { files: File[]; erro
 }
 
 /** Saves an image and returns its path under /media. */
-export async function saveImage(folder: "team" | "gallery", file: File) {
+export async function saveImage(folder: "team" | "gallery" | "equipment", file: File) {
   const dir = path.join(/*turbopackIgnore: true*/ mediaRoot(), folder);
   await mkdir(dir, { recursive: true });
   const name = `${randomUUID()}${IMAGE_TYPES[file.type]}`;

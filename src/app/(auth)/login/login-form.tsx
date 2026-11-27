@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import Link from "next/link";
 import { Loader2Icon, LockIcon, MailIcon } from "lucide-react";
 import { login } from "@/app/actions/auth";
 import { FormError, keepValuesOnSubmit } from "@/components/form-bits";
@@ -59,7 +60,9 @@ export function LoginForm() {
         {pending ? "Signing in…" : "Sign in"}
       </button>
       <p className="text-center text-xs text-muted-foreground">
-        Forgot your password? Ask the MIS administrator to reset it.
+        <Link href="/forgot-password" className="font-semibold text-brand-purple hover:underline">
+          Forgot your password?
+        </Link>
       </p>
     </form>
   );

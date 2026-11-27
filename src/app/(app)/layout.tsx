@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { ExternalLinkIcon, LogOutIcon } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { logout } from "@/app/actions/auth";
@@ -8,6 +9,7 @@ import { MobileNav, SidebarNav } from "@/components/app-nav";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { initials } from "@/lib/format";
+import { navBadges } from "@/lib/nav-badges";
 
 const ROLE_LABEL = { requester: "Requester", technician: "MIS Technician", admin: "Administrator" } as const;
 
@@ -15,6 +17,8 @@ const ROLE_LABEL = { requester: "Requester", technician: "MIS Technician", admin
 // panel holding the top bar and the scrolling page.
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
+  if (user.mustChangePassword) redirect("/change-password");
+  const badges = await navBadges(user);
   return (
     <div className="flex h-screen bg-background md:gap-4 md:p-4">
       <aside className="hidden w-64 shrink-0 flex-col rounded-3xl bg-card p-4 shadow-[0_8px_30px_-12px_rgba(16,24,40,0.12)] ring-1 ring-black/[0.04] lg:flex">
@@ -23,7 +27,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </Link>
         <div className="flex-1 overflow-y-auto">
           <Suspense>
-            <SidebarNav role={user.role} />
+            <SidebarNav role={user.role} badges={badges} />
           </Suspense>
         </div>
         <Link
@@ -38,7 +42,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <div className="flex h-full min-w-0 flex-1 flex-col overflow-hidden md:rounded-3xl md:bg-card md:shadow-[0_8px_30px_-12px_rgba(16,24,40,0.12)] md:ring-1 md:ring-black/[0.04]">
         <header className="flex items-center gap-3 border-b border-border bg-card px-4 py-3 lg:px-8">
           <Suspense>
-            <MobileNav role={user.role} />
+            <MobileNav role={user.role} badges={badges} />
           </Suspense>
           <Link href="/dashboard" className="lg:hidden">
             <Logo />

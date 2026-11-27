@@ -8,6 +8,10 @@ import {
   timestamp,
   uuid,
   index,
+  date,
+  numeric,
+  primaryKey,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 export const userRole = pgEnum("user_role", ["requester", "technician", "admin"]);
@@ -62,6 +66,9 @@ export const users = pgTable("users", {
   phone: text("phone"),
   // Job title printed under the signature on the request form (MIS Technician, OJT, …).
   position: text("position"),
+  googleId: text("google_id"),
+  // Set when an admin issues a temporary password; the user must pick a new one.
+  mustChangePassword: boolean("must_change_password").notNull().default(false),
   departmentId: integer("department_id").references(() => departments.id),
   active: boolean("active").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -214,6 +221,183 @@ export const siteSettings = pgTable("site_settings", {
   key: text("key").primaryKey(),
   value: text("value").notNull(),
 });
+
+// ---- MIS office tools (from the original MIServe admin) ----
+
+const money = (name: string) => numeric(name, { precision: 12, scale: 2 });
+const ts = (name: string) => timestamp(name, { withTimezone: true });
+
+export const equipmentStatus = pgEnum("equipment_status", ["active", "inactive", "in_repair", "retired"]);
+
+export const equipment = pgTable(
+  "equipment",
+  {
+    id: serial("id").primaryKey(),
+    name: text("name").notNull(),
+    type: text("type").notNull(),
+    serialNo: text("serial_no"),
+    model: text("model"),
+    // Property number / asset tag printed on the inventory sticker.
+    propertyNo: text("property_no"),
+    // Office that owns the item.
+    departmentId: integer("department_id").references(() => departments.id),
+    // Who holds it now (M.R. to), and since when.
+    holderName: text("holder_name"),
+    holderId: uuid("holder_id").references(() => users.id),
+    releasedAt: ts("released_at"),
+    expectedReturnAt: ts("expected_return_at"),
+    status: equipmentStatus("status").notNull().default("active"),
+    location: text("location"),
+    description: text("description"),
+    notes: text("notes"),
+    fundCluster: text("fund_cluster"),
+    purchaseDate: date("purchase_date"),
+    purchaseCost: money("purchase_cost"),
+    currentValue: money("current_value"),
+    photoPath: text("photo_path"),
+    legacyId: integer("legacy_id").unique(),
+    createdById: uuid("created_by_id").references(() => users.id),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("equipment_department_idx").on(t.departmentId)],
+);
+
+export const repairType = pgEnum("repair_type", ["repair", "maintenance", "replacement", "inspection"]);
+export const repairStatus = pgEnum("repair_status", ["pending", "in_progress", "completed", "on_hold"]);
+
+/** Repair / maintenance history of equipment (the old "equipment audit trail"). */
+export const equipmentRepairs = pgTable(
+  "equipment_repairs",
+  {
+    id: serial("id").primaryKey(),
+    equipmentId: integer("equipment_id").references(() => equipment.id, { onDelete: "set null" }),
+    equipmentName: text("equipment_name").notNull(),
+    equipmentSerial: text("equipment_serial"),
+    equipmentType: text("equipment_type"),
+    ticketId: integer("ticket_id").references(() => tickets.id, { onDelete: "set null" }),
+    issue: text("issue"),
+    type: repairType("type").notNull().default("repair"),
+    technicianName: text("technician_name").notNull(),
+    technicianId: uuid("technician_id").references(() => users.id),
+    status: repairStatus("status").notNull().default("pending"),
+    costEstimate: money("cost_estimate"),
+    actualCost: money("actual_cost"),
+    partsReplaced: text("parts_replaced"),
+    notes: text("notes"),
+    location: text("location"),
+    startedAt: ts("started_at"),
+    completedAt: ts("completed_at"),
+    legacyId: integer("legacy_id").unique(),
+    createdById: uuid("created_by_id").references(() => users.id),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("equipment_repairs_equipment_idx").on(t.equipmentId)],
+);
+
+export const gridStatus = pgEnum("maintenance_grid_status", ["planned", "done"]);
+
+/** Offices that appear on the yearly maintenance schedule (paper form F-ADF-MIS-005). */
+export const maintenanceOffices = pgTable("maintenance_offices", {
+  departmentId: integer("department_id")
+    .primaryKey()
+    .references(() => departments.id, { onDelete: "cascade" }),
+  sortOrder: integer("sort_order").notNull().default(0),
+});
+
+/** One cell of the yearly schedule: an office's visit in a month, planned or done. */
+export const maintenanceGrid = pgTable(
+  "maintenance_grid",
+  {
+    id: serial("id").primaryKey(),
+    departmentId: integer("department_id")
+      .notNull()
+      .references(() => departments.id, { onDelete: "cascade" }),
+    year: integer("year").notNull(),
+    month: integer("month").notNull(),
+    status: gridStatus("status").notNull().default("planned"),
+    createdById: uuid("created_by_id").references(() => users.id),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("maintenance_grid_cell_idx").on(t.departmentId, t.year, t.month)],
+);
+
+/** "Prepared by" block printed on each year's schedule. */
+export const maintenancePrepared = pgTable("maintenance_prepared", {
+  year: integer("year").primaryKey(),
+  preparedBy: text("prepared_by"),
+  position: text("position"),
+  preparedDate: date("prepared_date"),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+
+export const checklistStatus = pgEnum("checklist_status", ["draft", "completed", "reviewed"]);
+
+/** ICT Maintenance Checklist (paper form F-ADF-MIS-004), one per office visit. */
+export const ictChecklists = pgTable("ict_checklists", {
+  id: serial("id").primaryKey(),
+  department: text("department").notNull(),
+  departmentId: integer("department_id").references(() => departments.id),
+  propertyNo: text("property_no"),
+  fundCluster: text("fund_cluster"),
+  checkedById: uuid("checked_by_id").references(() => users.id),
+  checkedByName: text("checked_by_name").notNull(),
+  checkDate: date("check_date").notNull(),
+  status: checklistStatus("status").notNull().default("draft"),
+  notes: text("notes"),
+  legacyId: integer("legacy_id").unique(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+
+export const ictChecklistItems = pgTable(
+  "ict_checklist_items",
+  {
+    id: serial("id").primaryKey(),
+    checklistId: integer("checklist_id")
+      .notNull()
+      .references(() => ictChecklists.id, { onDelete: "cascade" }),
+    section: text("section").notNull(),
+    text: text("text").notNull(),
+    checked: boolean("checked").notNull().default(false),
+    remarks: text("remarks"),
+    sortOrder: integer("sort_order").notNull().default(0),
+  },
+  (t) => [index("ict_checklist_items_checklist_idx").on(t.checklistId)],
+);
+
+export const resetStatus = pgEnum("reset_status", ["pending", "approved", "rejected"]);
+
+/** "Forgot password" requests that an admin approves (no email needed). */
+export const passwordResetRequests = pgTable("password_reset_requests", {
+  id: serial("id").primaryKey(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  email: text("email").notNull(),
+  reason: text("reason"),
+  status: resetStatus("status").notNull().default("pending"),
+  adminNotes: text("admin_notes"),
+  handledById: uuid("handled_by_id").references(() => users.id),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  handledAt: ts("handled_at"),
+});
+
+/** When each staff member last opened a request — drives the unread message marks. */
+export const ticketReads = pgTable(
+  "ticket_reads",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    ticketId: integer("ticket_id")
+      .notNull()
+      .references(() => tickets.id, { onDelete: "cascade" }),
+    readAt: ts("read_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.ticketId] })],
+);
 
 export type User = typeof users.$inferSelect;
 export type Ticket = typeof tickets.$inferSelect;

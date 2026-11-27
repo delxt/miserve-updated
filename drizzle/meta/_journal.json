@@ -43,6 +43,13 @@
       "when": 1795745577356,
       "tag": "0005_user_position",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795747886765,
+      "tag": "0006_mis_tools",
+      "breakpoints": true
     }
   ]
 }

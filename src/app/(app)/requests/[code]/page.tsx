@@ -17,6 +17,7 @@ import { PriorityBadge, StatusBadge } from "@/components/status-badge";
 import { ActivityList, AttachmentList } from "@/components/ticket-timeline";
 import { LegacyFields } from "@/components/legacy-fields";
 import { parseAction } from "@/lib/request-types";
+import { markRead } from "@/lib/messages";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -41,6 +42,7 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/r
     getTicketTimeline(t.id, staff),
     staff ? staffUsers() : Promise.resolve([]),
   ]);
+  if (staff) await markRead(user.id, t.id);
   const moves = allowedTransitions(user, t);
   const showAssign = staff && canAssign(user, t, user.id);
 

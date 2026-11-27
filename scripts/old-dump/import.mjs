@@ -415,6 +415,201 @@ try {
     }
   }
 
+  // ---- staff extras: Google link and "must change password" ---------------
+  for (const u of staffOld) {
+    const id = newUserId.get(u.user_id);
+    if (!id) continue;
+    await q(
+      `update users set google_id = coalesce(google_id, $2),
+         must_change_password = must_change_password or $3
+       where id = $1`,
+      [id, clean(u.google_id), Number(u.force_password_change) === 1],
+    );
+  }
+
+  // ---- equipment inventory (matched by old id, so re-runs update) ----------
+  const officeByName = new Map((await q(`select id, lower(name) n from departments`)).map((r) => [r.n, r.id]));
+  const ticketIdByOld = new Map();
+  for (const t of tickets) {
+    const [row] = await q(`select id from tickets where code = $1`, [clean(t.ticket_number)]);
+    if (row) ticketIdByOld.set(t.id, row.id);
+  }
+  const EQ_STATUS = { active: "active", inactive: "inactive", retired: "retired", "in-repair": "in_repair" };
+  const equipmentId = new Map(); // old id → new id
+  for (const e of d.equipment_inventory ?? []) {
+    const holder = e.current_holder_id ? newUserId.get(e.current_holder_id) ?? null : null;
+    const [row] = await q(
+      `insert into equipment (legacy_id, name, type, serial_no, model, property_no, department_id, holder_id, holder_name,
+         released_at, expected_return_at, status, location, description, notes, fund_cluster, purchase_date,
+         purchase_cost, current_value, created_by_id, created_at, updated_at)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)
+       on conflict (legacy_id) do update set name = excluded.name, type = excluded.type, serial_no = excluded.serial_no,
+         model = excluded.model, property_no = excluded.property_no, department_id = excluded.department_id,
+         holder_id = excluded.holder_id, holder_name = excluded.holder_name, released_at = excluded.released_at,
+         expected_return_at = excluded.expected_return_at, status = excluded.status, location = excluded.location,
+         description = excluded.description, notes = excluded.notes, fund_cluster = excluded.fund_cluster,
+         purchase_date = excluded.purchase_date, purchase_cost = excluded.purchase_cost,
+         current_value = excluded.current_value, updated_at = excluded.updated_at
+       returning id`,
+      [
+        e.id,
+        clean(e.equipment_name) ?? "(unnamed)",
+        clean(e.equipment_type) ?? "Other",
+        clean(e.equipment_serial),
+        clean(e.equipment_model),
+        clean(e.asset_tag),
+        // The old form saved the owning office's id in owner_id.
+        deptId.get(e.owner_id) ?? officeByName.get(String(clean(e.owner_name) ?? "").toLowerCase()) ?? null,
+        holder,
+        holder ? nameOf(e.current_holder_id) : clean(e.current_holder_name),
+        manila(e.borrowed_date),
+        manila(e.expected_return_date),
+        EQ_STATUS[e.status] ?? "active",
+        clean(e.location),
+        clean(e.description),
+        clean(e.notes),
+        clean(e.fund_cluster),
+        clean(e.purchase_date),
+        clean(e.purchase_cost),
+        clean(e.current_value),
+        e.created_by ? newUserId.get(e.created_by) ?? null : null,
+        utc(e.created_at) ?? new Date(),
+        utc(e.updated_at) ?? utc(e.created_at) ?? new Date(),
+      ],
+    );
+    equipmentId.set(e.id, row.id);
+    bump("equipment");
+  }
+
+  // ---- equipment repair history (old "audit trail") ------------------------
+  const REPAIR_STATUS = { pending: "pending", "in-progress": "in_progress", completed: "completed", "on-hold": "on_hold" };
+  const eqBySerialOrName = new Map(
+    (await q(`select id, lower(coalesce(serial_no, '')) s, lower(name) n from equipment`)).flatMap((r) => [
+      [`s:${r.s}`, r.id],
+      [`n:${r.n}`, r.id],
+    ]),
+  );
+  for (const a of d.equipment_audit_trail ?? []) {
+    const serial = String(clean(a.equipment_serial) ?? "").toLowerCase();
+    const linked =
+      (serial && eqBySerialOrName.get(`s:${serial}`)) ||
+      eqBySerialOrName.get(`n:${String(clean(a.equipment_name) ?? "").toLowerCase()}`) ||
+      null;
+    await q(
+      `insert into equipment_repairs (legacy_id, equipment_id, equipment_name, equipment_serial, equipment_type, ticket_id,
+         issue, type, technician_name, technician_id, status, cost_estimate, actual_cost, parts_replaced, notes, location,
+         started_at, completed_at, created_by_id, created_at, updated_at)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)
+       on conflict (legacy_id) do update set status = excluded.status, actual_cost = excluded.actual_cost,
+         completed_at = excluded.completed_at, notes = excluded.notes, updated_at = excluded.updated_at`,
+      [
+        a.id,
+        linked,
+        clean(a.equipment_name) ?? "(unnamed)",
+        clean(a.equipment_serial),
+        clean(a.equipment_type),
+        a.ticket_id ? ticketIdByOld.get(a.ticket_id) ?? null : null,
+        clean(a.issue_description),
+        ["repair", "maintenance", "replacement", "inspection"].includes(a.repair_type) ? a.repair_type : "repair",
+        clean(a.technician_name) ?? "MIS Office",
+        a.technician_id ? newUserId.get(a.technician_id) ?? null : null,
+        REPAIR_STATUS[a.status] ?? "pending",
+        clean(a.cost_estimate),
+        clean(a.actual_cost),
+        clean(a.parts_replaced),
+        clean(a.notes),
+        clean(a.location),
+        manila(a.start_date),
+        manila(a.completion_date),
+        a.created_by ? newUserId.get(a.created_by) ?? null : null,
+        utc(a.created_at) ?? new Date(),
+        utc(a.updated_at) ?? utc(a.created_at) ?? new Date(),
+      ],
+    );
+    bump("repair records");
+  }
+
+  // ---- ICT maintenance checklists (F-ADF-MIS-004) --------------------------
+  const CL_STATUS = { draft: "draft", completed: "completed", reviewed: "reviewed" };
+  for (const c of d.ict_maintenance_checklists ?? []) {
+    const [row] = await q(
+      `insert into ict_checklists (legacy_id, department, department_id, property_no, checked_by_id, checked_by_name,
+         check_date, status, notes, created_at, updated_at)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+       on conflict (legacy_id) do update set department = excluded.department, department_id = excluded.department_id,
+         property_no = excluded.property_no, status = excluded.status, notes = excluded.notes, updated_at = excluded.updated_at
+       returning id`,
+      [
+        c.id,
+        clean(c.department) ?? clean(c.office) ?? "(no department)",
+        deptId.get(c.office_id) ?? officeByName.get(String(clean(c.office) ?? "").toLowerCase()) ?? null,
+        clean(c.asset_property_no),
+        newUserId.get(c.checked_by) ?? null,
+        clean(c.checked_by_name) ?? nameOf(c.checked_by),
+        clean(c.check_date),
+        CL_STATUS[c.status] ?? "draft",
+        clean(c.notes),
+        utc(c.created_at) ?? new Date(),
+        utc(c.updated_at) ?? utc(c.created_at) ?? new Date(),
+      ],
+    );
+    await q(`delete from ict_checklist_items where checklist_id = $1`, [row.id]);
+    const items = (d.ict_checklist_items ?? []).filter((i) => i.checklist_id === c.id).sort((a, b) => a.id - b.id);
+    for (const [n, i] of items.entries()) {
+      await q(
+        `insert into ict_checklist_items (checklist_id, section, text, checked, remarks, sort_order) values ($1,$2,$3,$4,$5,$6)`,
+        [row.id, clean(i.section) ?? "general", clean(i.item_text) ?? "", Number(i.is_checked) === 1, clean(i.remarks), n],
+      );
+    }
+    bump("ICT checklists");
+    bump("ICT checklist items", items.length);
+  }
+
+  // ---- yearly maintenance schedule (only in newer dumps) -------------------
+  for (const o of d.maintenance_schedule_offices ?? []) {
+    const id = officeByName.get(String(clean(o.office_name) ?? "").toLowerCase());
+    if (!id) continue;
+    await q(
+      `insert into maintenance_offices (department_id, sort_order) values ($1, $2) on conflict (department_id) do nothing`,
+      [id, Number(o.sort_order) || 0],
+    );
+    bump("schedule offices");
+  }
+  for (const g of d.maintenance_schedule_grid ?? []) {
+    const id = officeByName.get(String(clean(g.office_name) ?? "").toLowerCase());
+    if (!id) continue;
+    await q(
+      `insert into maintenance_grid (department_id, year, month, status) values ($1,$2,$3,$4)
+       on conflict (department_id, year, month) do update set status = excluded.status`,
+      [id, Number(g.year), Number(g.month), g.status === "done" ? "done" : "planned"],
+    );
+    bump("schedule marks");
+  }
+  for (const p of d.maintenance_schedule_prepared ?? []) {
+    await q(
+      `insert into maintenance_prepared (year, prepared_by, position, prepared_date) values ($1,$2,$3,$4)
+       on conflict (year) do update set prepared_by = excluded.prepared_by, position = excluded.position,
+         prepared_date = excluded.prepared_date`,
+      [Number(p.year), clean(p.prepared_by), clean(p.position), clean(p.prepared_date)],
+    );
+    bump("schedule prepared-by");
+  }
+
+  // ---- pending forgot-password requests -------------------------------------
+  for (const r of (d.password_reset_requests ?? []).filter((x) => x.status === "pending")) {
+    const id = newUserId.get(r.user_id);
+    if (!id) continue;
+    const [exists] = await q(`select 1 from password_reset_requests where user_id = $1 and status = 'pending'`, [id]);
+    if (exists) continue;
+    await q(`insert into password_reset_requests (user_id, email, reason, created_at) values ($1,$2,$3,$4)`, [
+      id,
+      clean(r.email)?.toLowerCase() ?? "",
+      clean(r.reason),
+      manila(r.created_at) ?? new Date(),
+    ]);
+    bump("password requests");
+  }
+
   await db.query("commit");
 } catch (e) {
   await db.query("rollback");
@@ -427,6 +622,8 @@ for (const [k, v] of Object.entries(report)) console.log(`  ${k}: ${v}`);
 const counts = await q(`
   select (select count(*) from departments) offices, (select count(*) from categories) categories,
          (select count(*) from users) users, (select count(*) from tickets) tickets,
-         (select count(*) from ticket_events) events, (select count(*) from attachments) attachments`);
+         (select count(*) from ticket_events) events, (select count(*) from attachments) attachments,
+         (select count(*) from equipment) equipment, (select count(*) from equipment_repairs) repairs,
+         (select count(*) from ict_checklists) checklists`);
 console.log("Database now:", counts[0]);
 await db.end();

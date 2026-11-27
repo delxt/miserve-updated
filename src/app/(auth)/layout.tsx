@@ -13,7 +13,9 @@ const PILLS = [
 // Split-screen auth page (Qyubie): purple brand panel on the left (a short banner on
 // phones that the card overlaps), the sign-in card on the right.
 export default async function AuthLayout({ children }: { children: React.ReactNode }) {
-  if (await getCurrentUser()) redirect("/dashboard");
+  // Signed-in users skip these pages, except someone who must replace a temporary password.
+  const user = await getCurrentUser();
+  if (user && !user.mustChangePassword) redirect("/dashboard");
   return (
     <div className="grid min-h-svh grid-cols-1 content-start bg-muted/60 lg:grid-cols-[minmax(0,45fr)_minmax(0,55fr)] lg:content-stretch">
       <aside className="relative overflow-hidden rounded-b-[2rem] bg-linear-to-br from-brand-purple via-brand-purple-500 to-brand-purple-400 px-6 pt-7 pb-20 text-white sm:px-10 sm:pb-24 lg:flex lg:flex-col lg:rounded-none lg:px-12 lg:py-10">

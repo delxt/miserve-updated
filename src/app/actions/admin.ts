@@ -1,13 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { randomBytes } from "node:crypto";
 import { and, eq, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { hashPassword, requireUser } from "@/lib/auth";
 import type { ActionState } from "@/lib/action-state";
 
-const { users, departments, categories, sessions } = schema;
+const { users, departments, categories, sessions, passwordResetRequests } = schema;
 
 const userSchema = z.object({
   fullName: z.string().trim().min(2, "Enter the full name.").max(120),
@@ -122,4 +123,62 @@ export async function saveLookup(_: ActionState, form: FormData): Promise<Action
     revalidatePath("/admin/categories");
   }
   return { ok: id ? "Saved." : "Added." };
+}
+
+/** Readable temporary password (no look-alike characters). */
+function tempPassword() {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+  const bytes = randomBytes(12);
+  return Array.from(bytes, (b) => chars[b % chars.length]).join("");
+}
+
+/**
+ * Approves a forgot-password request: sets a temporary password that the admin
+ * passes on, signs the user out everywhere, and makes them choose a new one.
+ */
+export async function approveReset(_: ActionState, form: FormData): Promise<ActionState & { temp?: string }> {
+  const me = await requireUser(["admin"]);
+  const id = Number(form.get("id"));
+  const [req] = await db
+    .select()
+    .from(passwordResetRequests)
+    .where(and(eq(passwordResetRequests.id, id), eq(passwordResetRequests.status, "pending")))
+    .limit(1);
+  if (!req) return { error: "This request was already handled." };
+  const temp = tempPassword();
+  await db.transaction(async (tx) => {
+    await tx
+      .update(users)
+      .set({ passwordHash: await hashPassword(temp), mustChangePassword: true })
+      .where(eq(users.id, req.userId));
+    await tx.delete(sessions).where(eq(sessions.userId, req.userId));
+    await tx
+      .update(passwordResetRequests)
+      .set({
+        status: "approved",
+        handledById: me.id,
+        handledAt: new Date(),
+        adminNotes: String(form.get("adminNotes") ?? "").trim().slice(0, 500) || null,
+      })
+      .where(eq(passwordResetRequests.id, id));
+  });
+  // No revalidate here: the page would re-render and close the dialog before the admin
+  // sees the password. The dialog refreshes the list when it closes.
+  return { ok: "Temporary password created.", temp };
+}
+
+export async function rejectReset(_: ActionState, form: FormData): Promise<ActionState> {
+  const me = await requireUser(["admin"]);
+  const id = Number(form.get("id"));
+  await db
+    .update(passwordResetRequests)
+    .set({
+      status: "rejected",
+      handledById: me.id,
+      handledAt: new Date(),
+      adminNotes: String(form.get("adminNotes") ?? "").trim().slice(0, 500) || null,
+    })
+    .where(and(eq(passwordResetRequests.id, id), eq(passwordResetRequests.status, "pending")));
+  revalidatePath("/admin/password-requests");
+  return { ok: "Request rejected." };
 }

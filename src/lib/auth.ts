@@ -63,6 +63,8 @@ export type CurrentUser = {
   fullName: string;
   role: Role;
   departmentId: number | null;
+  /** An admin issued a temporary password; the user must choose a new one. */
+  mustChangePassword: boolean;
 };
 
 /** The signed-in user, or null. Cached for the length of one request. */
@@ -77,6 +79,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
       role: schema.users.role,
       departmentId: schema.users.departmentId,
       active: schema.users.active,
+      mustChangePassword: schema.users.mustChangePassword,
     })
     .from(schema.sessions)
     .innerJoin(schema.users, eq(schema.sessions.userId, schema.users.id))
@@ -90,6 +93,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     fullName: row.fullName,
     role: row.role,
     departmentId: row.departmentId,
+    mustChangePassword: row.mustChangePassword,
   };
 });
 

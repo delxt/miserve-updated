@@ -1,4 +1,6 @@
-// Removes the e2e test data and the made-up offices/categories before the real import.
+// Removes data made by local tests, keeping everything imported from the old system.
+// Test data = tickets filed with an @example.com email, e2e/guest test accounts,
+// and equipment / checklists whose names start with "E2E".
 // Usage: node scripts/old-dump/clear-test-data.mjs [--yes]   (without --yes it only shows what it would delete)
 import "dotenv/config";
 import pg from "pg";
@@ -13,11 +15,13 @@ const q = async (sql, params = []) => (await client.query(sql, params)).rows;
 const testUsers = await q(
   `select id, email from users where email like 'e2e.%@example.com' or email like 'guest%@example.com'`,
 );
-const tickets = await q(`select id, code from tickets order by id`);
-const faqs = await q(`select id, question from faqs where question like 'Is MIServe free?%'`);
+const tickets = await q(`select id, code from tickets where requester_email like '%@example.com' order by id`);
+const equipment = await q(`select id, name from equipment where name like 'E2E %'`);
+const checklists = await q(`select id, department from ict_checklists where department like 'E2E%'`);
 console.log("test users:", testUsers.map((u) => u.email));
-console.log("tickets (all are test tickets):", tickets.map((t) => t.code));
-console.log("test FAQs:", faqs.map((f) => f.question));
+console.log("test tickets:", tickets.map((t) => t.code));
+console.log("test equipment:", equipment.map((e) => e.name));
+console.log("test checklists:", checklists.map((c) => c.department));
 
 if (!yes) {
   console.log("\nDry run. Re-run with --yes to delete.");
@@ -26,14 +30,14 @@ if (!yes) {
 }
 
 await client.query("begin");
-await client.query(`delete from tickets`); // events + attachments cascade
-await client.query(`delete from faqs where question like 'Is MIServe free?%'`);
+await client.query(`delete from tickets where id = any($1::int[])`, [tickets.map((t) => t.id)]); // events + attachments cascade
+await client.query(`delete from equipment_repairs where equipment_id = any($1::int[]) or issue = 'Paper jam, roller worn'`, [
+  equipment.map((e) => e.id),
+]);
+await client.query(`delete from equipment where id = any($1::int[])`, [equipment.map((e) => e.id)]);
+await client.query(`delete from ict_checklists where id = any($1::int[])`, [checklists.map((c) => c.id)]);
 await client.query(`delete from sessions where user_id = any($1::uuid[])`, [testUsers.map((u) => u.id)]);
 await client.query(`delete from users where id = any($1::uuid[])`, [testUsers.map((u) => u.id)]);
-// Made-up offices/categories are replaced by the real ones from the old system.
-await client.query(`update users set department_id = null`);
-await client.query(`delete from departments`);
-await client.query(`delete from categories`);
 await client.query("commit");
 
 for (const t of tickets) {
