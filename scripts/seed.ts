@@ -27,17 +27,15 @@ const DEPARTMENTS = [
   ["College of Technology and Allied Sciences", "CTAS"],
 ] as const;
 
-const CATEGORIES = [
-  ["Hardware", "Computer, monitor, keyboard, mouse or UPS not working."],
-  ["Software / Application", "Installing, updating or fixing programs."],
-  ["Network / Internet", "No connection, slow Wi-Fi, LAN cable or access point problems."],
-  ["Account / Password", "Password resets, locked accounts, portal or system access."],
-  ["Email", "School email setup, sending or receiving problems."],
-  ["Printer / Scanner", "Printer setup, sharing, jams, toner or scanning."],
-  ["Website / Information System", "Problems with the school website or an office system."],
-  ["CCTV / Audio-Visual", "Projector, sound system, CCTV or event technical support."],
-  ["Other", "Anything else the MIS office can help with."],
-] as const;
+// "Type of Request" from the paper form F-ADF-MIS-001: main types and their sub-types.
+const CATEGORIES: [string, string[]][] = [
+  ["Data", ["Backup", "Recovery"]],
+  ["Website Content", []],
+  ["Hardware", ["Set up", "Maintenance"]],
+  ["Software", ["Installation", "Maintenance"]],
+  ["Network", ["Setup", "Configure", "Repair", "Maintenance"]],
+  ["Others", []],
+];
 
 const FAQS = [
   [
@@ -69,8 +67,14 @@ async function main() {
   for (const [name, code] of DEPARTMENTS) {
     await db.insert(schema.departments).values({ name, code }).onConflictDoNothing();
   }
-  for (const [name, description] of CATEGORIES) {
-    await db.insert(schema.categories).values({ name, description }).onConflictDoNothing();
+  // Only when there are no request types yet, so an import or admin edits are kept.
+  if (!(await db.select({ id: schema.categories.id }).from(schema.categories).limit(1)).length) {
+    for (const [i, [name, subs]] of CATEGORIES.entries()) {
+      const [parent] = await db.insert(schema.categories).values({ name, sortOrder: i + 1 }).returning();
+      for (const [j, sub] of subs.entries()) {
+        await db.insert(schema.categories).values({ name: `${name} › ${sub}`, parentId: parent.id, sortOrder: j + 1 });
+      }
+    }
   }
 
   // Landing page content (only added when the tables are still empty).

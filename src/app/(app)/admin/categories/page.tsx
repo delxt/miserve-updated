@@ -24,7 +24,7 @@ export default async function CategoriesPage() {
     .orderBy(asc(categories.name));
   return (
     <>
-      <PageHeader title="Request categories" description="The kinds of problems people can report." />
+      <PageHeader title="Request categories" description="The request types on the form. To add a sub-type, name it like &quot;Network › Wi-Fi&quot;." />
       <LookupManager kind="category" rows={rows} extraLabel="Hint shown on the request form" noun="category" />
     </>
   );

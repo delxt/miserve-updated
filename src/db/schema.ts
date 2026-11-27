@@ -152,9 +152,15 @@ export const ticketEvents = pgTable(
     toStatus: ticketStatus("to_status"),
     // internal notes are visible to MIS staff only
     internal: boolean("internal").notNull().default(false),
+    // Imported from the old system ("created", "h:<history id>", "m:<message id>"), so a
+    // newer dump only adds what is missing.
+    legacyRef: text("legacy_ref"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("ticket_events_ticket_idx").on(t.ticketId)],
+  (t) => [
+    index("ticket_events_ticket_idx").on(t.ticketId),
+    uniqueIndex("ticket_events_legacy_idx").on(t.ticketId, t.legacyRef),
+  ],
 );
 
 export const attachments = pgTable(

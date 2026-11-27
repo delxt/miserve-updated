@@ -65,3 +65,14 @@ export async function markRead(userId: string, ticketId: number) {
     .values({ userId, ticketId, readAt: now })
     .onConflictDoUpdate({ target: [r.userId, r.ticketId], set: { readAt: now } });
 }
+
+/** Unread requester replies on one request for this staff member. */
+export async function unreadOn(userId: string, ticketId: number) {
+  const [row] = await db
+    .select({ n: count(e.id) })
+    .from(e)
+    .leftJoin(actor, eq(e.actorId, actor.id))
+    .leftJoin(r, and(eq(r.ticketId, e.ticketId), eq(r.userId, userId)))
+    .where(and(eq(e.ticketId, ticketId), fromRequester, unreadFor));
+  return row?.n ?? 0;
+}

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { randomBytes } from "node:crypto";
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, isNull, max, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { hashPassword, requireUser } from "@/lib/auth";
@@ -119,7 +119,28 @@ export async function saveLookup(_: ActionState, form: FormData): Promise<Action
         .update(categories)
         .set({ name: v.name, description: v.extra || null, active })
         .where(eq(categories.id, id));
-    else await db.insert(categories).values({ name: v.name, description: v.extra || null });
+    else {
+      // "Network › Wi-Fi" (or "Network > Wi-Fi") becomes a sub-type of Network; new types go last.
+      const [main, sub] = v.name.split(/s*(?:›|>)s*/, 2);
+      const [parent] = sub
+        ? await db
+            .select({ id: categories.id })
+            .from(categories)
+            .where(and(eq(categories.name, main), isNull(categories.parentId)))
+            .limit(1)
+        : [];
+      if (sub && !parent) return { error: `There is no main type called "${main}". Add it first.` };
+      const [{ top }] = await db
+        .select({ top: max(categories.sortOrder) })
+        .from(categories)
+        .where(parent ? eq(categories.parentId, parent.id) : isNull(categories.parentId));
+      await db.insert(categories).values({
+        name: parent ? `${main} › ${sub}` : v.name,
+        description: v.extra || null,
+        parentId: parent?.id ?? null,
+        sortOrder: (top ?? 0) + 1,
+      });
+    }
     revalidatePath("/admin/categories");
   }
   return { ok: id ? "Saved." : "Added." };

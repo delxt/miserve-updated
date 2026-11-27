@@ -18,7 +18,7 @@ export const SHEET_CSS = `
 .fs-ftr{margin-top:auto;padding-top:6mm;font-size:8pt}
 .fs-box{display:inline-block;width:3.4mm;height:3.4mm;border:1px solid #000;margin-right:1.8mm;vertical-align:-.4mm;position:relative;flex:none}
 .fs-box.on::after{content:"";position:absolute;left:.95mm;top:.1mm;width:1.1mm;height:2.2mm;border:solid #000;border-width:0 .45mm .45mm 0;transform:rotate(45deg)}
-@media screen{.fs-page{box-shadow:0 8px 30px -12px rgba(16,24,40,.35)}}
+@media screen{.fs{overflow-x:auto;padding:0 16px 8px}.fs-page{box-shadow:0 8px 30px -12px rgba(16,24,40,.35)}}
 @page{size:A4;margin:0}
 @media print{.fs-page{margin:0;height:296mm;min-height:0;overflow:hidden;box-shadow:none;break-after:page}.fs-page:last-child{break-after:auto}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 `;

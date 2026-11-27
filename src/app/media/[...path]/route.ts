@@ -15,16 +15,16 @@ const TYPES: Record<string, string> = {
 
 export async function GET(_req: Request, ctx: RouteContext<"/media/[...path]">) {
   const parts = (await ctx.params).path;
-  // Equipment photos are for MIS staff only.
-  const priv = parts[0] === "equipment";
-  if (priv) {
-    const user = await getCurrentUser();
-    if (!user || !isStaff(user.role)) return new Response("Not found", { status: 404 });
-  }
   const root = mediaRoot();
   const full = path.resolve(/*turbopackIgnore: true*/ root, ...parts);
   const type = TYPES[path.extname(full).toLowerCase()];
   if (!full.startsWith(root + path.sep) || !type) return new Response("Not found", { status: 404 });
+  // Equipment photos are for MIS staff only (checked on the resolved path).
+  const priv = path.relative(root, full).split(path.sep)[0] === "equipment";
+  if (priv) {
+    const user = await getCurrentUser();
+    if (!user || !isStaff(user.role)) return new Response("Not found", { status: 404 });
+  }
   try {
     const data = await readFile(full);
     return new Response(data, {

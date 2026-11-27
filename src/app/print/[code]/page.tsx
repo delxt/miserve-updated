@@ -65,7 +65,7 @@ const CSS = `
 .rsf-sign .name.upper{text-transform:uppercase}
 .rsf-sign .line{border-top:1px solid #000;padding-top:.5mm}
 .rsf-ftr{margin-top:auto;padding-top:6mm;font-size:8pt}
-@media screen{.rsf-page{box-shadow:0 8px 30px -12px rgba(16,24,40,.35)}}
+@media screen{.rsf{overflow-x:auto;padding:0 16px 8px}.rsf-page{box-shadow:0 8px 30px -12px rgba(16,24,40,.35)}}
 @page{size:A4;margin:0}
 @media print{.rsf-page{width:210mm;min-height:0;height:296mm;overflow:hidden;box-shadow:none}}
 `;

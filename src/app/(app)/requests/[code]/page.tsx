@@ -17,7 +17,7 @@ import { PriorityBadge, StatusBadge } from "@/components/status-badge";
 import { ActivityList, AttachmentList } from "@/components/ticket-timeline";
 import { LegacyFields } from "@/components/legacy-fields";
 import { parseAction } from "@/lib/request-types";
-import { markRead } from "@/lib/messages";
+import { MarkRead } from "@/components/mark-read";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -42,13 +42,13 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/r
     getTicketTimeline(t.id, staff),
     staff ? staffUsers() : Promise.resolve([]),
   ]);
-  if (staff) await markRead(user.id, t.id);
   const moves = allowedTransitions(user, t);
   const showAssign = staff && canAssign(user, t, user.id);
 
   return (
     <div className="flex flex-col gap-6">
       {created && <CreatedToast code={t.code!} />}
+      {staff && <MarkRead code={t.code!} />}
       <div className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-2">
           <Button variant="ghost" size="sm" className="w-fit" asChild>

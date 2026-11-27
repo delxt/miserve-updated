@@ -81,6 +81,8 @@ const newPwSchema = z
 /** Sets a new password after signing in with a temporary one. */
 export async function setNewPassword(_: ActionState, form: FormData): Promise<ActionState> {
   const user = await requireUser();
+  // Only after signing in with a temporary password; otherwise use Profile, which asks for the current one.
+  if (!user.mustChangePassword) return { error: "Change your password from My Profile." };
   const parsed = newPwSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   await db

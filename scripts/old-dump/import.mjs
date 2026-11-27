@@ -118,7 +118,7 @@ const q = async (sql, p = []) => (await db.query(sql, p)).rows;
 
 const existingCodes = new Set((await q(`select code from tickets`)).map((r) => r.code));
 const newTickets = tickets.filter((t) => clean(t.ticket_number) && !existingCodes.has(clean(t.ticket_number)));
-console.log(`  tickets new: ${newTickets.length}, already imported: ${tickets.length - newTickets.length}`);
+console.log(`  tickets new: ${newTickets.length}, already imported (status, history and messages are refreshed): ${tickets.length - newTickets.length}`);
 
 if (!YES) {
   console.log("\nDry run. Re-run with --yes to import.");
@@ -229,7 +229,8 @@ try {
   };
   const staffUuid = (oldId) => (ROLE[userById.get(oldId)?.role_id] ? newUserId.get(oldId) ?? null : null);
 
-  for (const t of newTickets) {
+  for (const t of tickets.filter((x) => clean(x.ticket_number))) {
+    const isNew = !existingCodes.has(clean(t.ticket_number));
     const r = userById.get(t.requester_id) ?? {};
     const list = typeList(t.request_types);
     const assigned = staffUuid(t.assigned_to);
@@ -245,6 +246,12 @@ try {
          request_types, request_type_specify, action_taken, further_actions, remarks,
          created_at, updated_at, resolved_at, closed_at)
        values ($1,$2,$3,$4,null,$5,$6,$7,$8,$9,$10,'normal',$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)
+       on conflict (code) do update set
+         status = excluded.status, assigned_to_id = excluded.assigned_to_id,
+         request_types = excluded.request_types, request_type_specify = excluded.request_type_specify,
+         action_taken = excluded.action_taken, further_actions = excluded.further_actions, remarks = excluded.remarks,
+         updated_at = greatest(tickets.updated_at, excluded.updated_at),
+         resolved_at = excluded.resolved_at, closed_at = excluded.closed_at
        returning id, created_at`,
       [
         clean(t.ticket_number),
@@ -271,27 +278,29 @@ try {
       ],
     );
     const ticketId = row.id;
-    bump("tickets");
+    bump(isNew ? "tickets" : "tickets refreshed");
 
     // timeline: created, then history + messages in time order
     const events = [
-      { at: createdAt, type: "created", actorOld: t.requester_id, toStatus: "pending" },
+      { at: createdAt, type: "created", actorOld: t.requester_id, toStatus: "pending", ref: "created" },
       ...(d.ticket_action_history ?? [])
         .filter((h) => h.ticket_id === t.id)
-        .map((h) => ({ at: manila(h.created_at), type: "history", h })),
+        .map((h) => ({ at: manila(h.created_at), type: "history", h, ref: `h:${h.id}` })),
       ...(d.ticket_messages ?? [])
         .filter((m) => m.ticket_id === t.id)
-        .map((m) => ({ at: manila(m.created_at), type: "message", m })),
+        .map((m) => ({ at: manila(m.created_at), type: "message", m, ref: `m:${m.id}` })),
     ].sort((a, b) => (a.at?.getTime() ?? 0) - (b.at?.getTime() ?? 0));
 
     let current = "pending";
     for (const e of events) {
       if (e.type === "created") {
-        await q(
-          `insert into ticket_events (ticket_id, actor_id, actor_name, type, to_status, created_at)
-           values ($1, null, $2, 'created', 'pending', $3)`,
-          [ticketId, nameOf(e.actorOld), e.at],
-        );
+        // Tickets imported before refs existed already have their "created" event.
+        if (isNew)
+          await q(
+            `insert into ticket_events (ticket_id, actor_id, actor_name, type, to_status, created_at, legacy_ref)
+             values ($1, null, $2, 'created', 'pending', $3, 'created') on conflict do nothing`,
+            [ticketId, nameOf(e.actorOld), e.at],
+          );
       } else if (e.type === "history") {
         const h = e.h;
         const to = mapStatus(h.status, staffUuid(h.assigned_to));
@@ -303,21 +312,22 @@ try {
         ]
           .filter(Boolean)
           .join("\n");
-        await q(
-          `insert into ticket_events (ticket_id, actor_id, actor_name, type, from_status, to_status, body, created_at)
-           values ($1, $2, $3, 'status_change', $4, $5, $6, $7)`,
-          [ticketId, staffUuid(h.updated_by), nameOf(h.updated_by), current, to, body || null, e.at],
+        const added = await q(
+          `insert into ticket_events (ticket_id, actor_id, actor_name, type, from_status, to_status, body, created_at, legacy_ref)
+           values ($1, $2, $3, 'status_change', $4, $5, $6, $7, $8) on conflict do nothing returning id`,
+          [ticketId, staffUuid(h.updated_by), nameOf(h.updated_by), current, to, body || null, e.at, e.ref],
         );
         current = to;
-        bump("history events");
+        if (added.length) bump("history events");
       } else {
         const m = e.m;
         const isStaffMsg = !!staffUuid(m.user_id);
-        await q(
-          `insert into ticket_events (ticket_id, actor_id, actor_name, type, body, created_at)
-           values ($1, $2, $3, 'comment', $4, $5)`,
-          [ticketId, isStaffMsg ? staffUuid(m.user_id) : null, nameOf(m.user_id), clean(m.message) ?? "(file)", e.at],
+        const added = await q(
+          `insert into ticket_events (ticket_id, actor_id, actor_name, type, body, created_at, legacy_ref)
+           values ($1, $2, $3, 'comment', $4, $5, $6) on conflict do nothing returning id`,
+          [ticketId, isStaffMsg ? staffUuid(m.user_id) : null, nameOf(m.user_id), clean(m.message) ?? "(file)", e.at, e.ref],
         );
+        if (!added.length) continue;
         bump("messages");
         if (Buffer.isBuffer(m.image_blob) && m.image_blob.length) {
           await saveAttachment(ticketId, m.image_blob, clean(m.file_name), clean(m.file_type), {
@@ -329,13 +339,36 @@ try {
       }
     }
 
-    if (Buffer.isBuffer(t.image_blob) && t.image_blob.length) {
+    if (isNew && Buffer.isBuffer(t.image_blob) && t.image_blob.length) {
       await saveAttachment(ticketId, t.image_blob, null, null, {
         uploaderId: null,
         uploaderName: fullName(r) || "Requester",
         at: createdAt,
       });
     }
+  }
+
+  // Imported replies count as read for every staff member, unless the old system still
+  // had an unread requester message on that ticket — then it shows as unread here too.
+  const unreadOld = new Set(
+    (d.ticket_messages ?? [])
+      .filter((m) => Number(m.is_read) === 0 && !staffUuid(m.user_id))
+      .map((m) => clean(tickets.find((t) => t.id === m.ticket_id)?.ticket_number)),
+  );
+  const readIds = [];
+  for (const t of tickets) {
+    if (!clean(t.ticket_number) || unreadOld.has(clean(t.ticket_number))) continue;
+    const [row] = await q(`select id from tickets where code = $1`, [clean(t.ticket_number)]);
+    if (row) readIds.push(row.id);
+  }
+  if (readIds.length) {
+    await q(
+      `insert into ticket_reads (user_id, ticket_id, read_at)
+       select u.id, t.id, now() from users u cross join tickets t
+       where u.role in ('technician', 'admin') and t.id = any($1::int[])
+       on conflict (user_id, ticket_id) do nothing`,
+      [readIds],
+    );
   }
 
   async function saveAttachment(ticketId, buf, fileName, fileType, who) {
@@ -608,6 +641,64 @@ try {
       manila(r.created_at) ?? new Date(),
     ]);
     bump("password requests");
+  }
+
+  // ---- training gallery → landing-page albums ------------------------------
+  // Matched by title + date so a re-run doesn't add the album twice. Photos are copied
+  // from the old site's uploads/ folder (pass --old-site); missing files are skipped.
+  const longMonth = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+  for (const g of d.training_gallery ?? []) {
+    const title = clean(g.title) ?? "Training";
+    const heldOn = clean(g.date_conducted) ? longMonth.format(new Date(`${clean(g.date_conducted)}T00:00:00Z`)) : null;
+    const extra = [
+      clean(g.participants) && `Participants: ${clean(g.participants)}`,
+      clean(g.duration) && `Duration: ${clean(g.duration)}`,
+      clean(g.topics_covered) && `Topics: ${clean(g.topics_covered)}`,
+      clean(g.target_audience) && `For: ${clean(g.target_audience)}`,
+    ].filter(Boolean);
+    const description = [clean(g.description), extra.join("\n")].filter(Boolean).join("\n\n") || null;
+    let [album] = await q(`select id from gallery_albums where title = $1 and held_on is not distinct from $2`, [title, heldOn]);
+    if (!album) {
+      [album] = await q(
+        `insert into gallery_albums (title, description, held_on, active, created_at) values ($1,$2,$3,$4,$5) returning id`,
+        [title, description, heldOn, g.status !== "inactive", utc(g.created_at) ?? new Date()],
+      );
+      bump("gallery albums");
+    }
+    const imgs = (d.training_gallery_images ?? [])
+      .filter((i) => i.training_id === g.id)
+      .sort((a, b) => (b.is_primary === "yes") - (a.is_primary === "yes") || Number(a.image_order) - Number(b.image_order));
+    for (const [n, img] of imgs.entries()) {
+      const src = OLD_SITE && clean(img.image_path) ? path.resolve(OLD_SITE, clean(img.image_path)) : null;
+      if (!src || !existsSync(src)) {
+        bump("gallery photos missing (copy the old uploads/ folder)");
+        continue;
+      }
+      const ext = path.extname(src).toLowerCase() || ".jpg";
+      const rel = `gallery/legacy-${img.id}${ext}`;
+      const [have] = await q(`select 1 from gallery_photos where path = $1`, [rel]);
+      if (have) continue;
+      await mkdir(path.join(MEDIA_DIR, "gallery"), { recursive: true });
+      await copyFile(src, path.join(MEDIA_DIR, rel));
+      await q(`insert into gallery_photos (album_id, path, sort_order) values ($1,$2,$3)`, [album.id, rel, n]);
+      bump("gallery photos");
+    }
+  }
+
+  // ---- equipment photos ------------------------------------------------------
+  for (const e of d.equipment_inventory ?? []) {
+    const src = OLD_SITE && clean(e.image_path) ? path.resolve(OLD_SITE, clean(e.image_path)) : null;
+    const id = equipmentId.get(e.id);
+    if (!src || !id) continue;
+    if (!existsSync(src)) {
+      bump("equipment photos missing");
+      continue;
+    }
+    const rel = `equipment/legacy-${e.id}${path.extname(src).toLowerCase() || ".jpg"}`;
+    await mkdir(path.join(MEDIA_DIR, "equipment"), { recursive: true });
+    await copyFile(src, path.join(MEDIA_DIR, rel));
+    await q(`update equipment set photo_path = $2 where id = $1`, [id, rel]);
+    bump("equipment photos");
   }
 
   await db.query("commit");
