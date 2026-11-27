@@ -120,8 +120,8 @@ export default async function RequestsPage({ searchParams }: PageProps<"/request
               className={selectClass}
               aria-label="Category"
             >
-              <option value="">Any category</option>
-              {categories.map((c) => (
+              <option value="">Any request type</option>
+              {categories.filter((c) => c.parentId == null).map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
                 </option>

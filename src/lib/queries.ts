@@ -88,6 +88,8 @@ export async function getTicketByCode(code: string) {
       requesterIdNumber: tickets.requesterIdNumber,
       requesterType: tickets.requesterType,
       assigneeName: assignee.fullName,
+      assigneeRole: assignee.role,
+      assigneePosition: assignee.position,
     })
     .from(tickets)
     .leftJoin(assignee, eq(tickets.assignedToId, assignee.id))
@@ -139,7 +141,13 @@ export async function getTicketTimeline(ticketId: number, includeInternal: boole
 
 export function activeCategories() {
   return db
-    .select({ id: categories.id, name: categories.name, description: categories.description })
+    .select({
+      id: categories.id,
+      name: categories.name,
+      description: categories.description,
+      parentId: categories.parentId,
+      sortOrder: categories.sortOrder,
+    })
     .from(categories)
     .where(eq(categories.active, true))
     .orderBy(asc(categories.name));

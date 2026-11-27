@@ -83,6 +83,8 @@ const mapStatus = (s, assigned) => {
 
 // Old role ids → new role. 1-3 are requesters (student/faculty/staff).
 const ROLE = { 4: "admin", 5: "technician", 6: "admin", 7: "technician", 8: "technician" };
+// Old role names become the printed position (MIS Director, Secretary, OJT, …).
+const ROLE_NAME = { 4: "MIS Director", 5: "MIS Technician", 6: "MIS System Administrator", 7: "Secretary", 8: "OJT" };
 const REQUESTER_TYPE = { 1: "student", 2: "faculty", 3: "staff" };
 
 function sniffImage(buf) {
@@ -185,13 +187,14 @@ try {
     // PHP's $2y$ bcrypt is the same algorithm as $2b$; bcryptjs reads $2b$.
     const hash = u.password ? String(u.password).replace(/^\$2y\$/, "$2b$") : `!disabled-${randomUUID()}`;
     const [row] = await q(
-      `insert into users (email, password_hash, full_name, role, requester_type, id_number, department_id, active, created_at)
-       values ($1, $2, $3, $4, $5, $6, $7, true, $8)
+      `insert into users (email, password_hash, full_name, role, requester_type, id_number, department_id, active, created_at, position)
+       values ($1, $2, $3, $4, $5, $6, $7, true, $8, $9)
        on conflict (email) do update set
          password_hash = excluded.password_hash, full_name = excluded.full_name, role = excluded.role,
          requester_type = coalesce(excluded.requester_type, users.requester_type),
          id_number = coalesce(excluded.id_number, users.id_number),
-         department_id = coalesce(excluded.department_id, users.department_id)
+         department_id = coalesce(excluded.department_id, users.department_id),
+         position = coalesce(users.position, excluded.position)
        returning id`,
       [
         email,
@@ -202,6 +205,7 @@ try {
         clean(u.ismis_id),
         deptId.get(u.office_id) ?? null,
         utc(u.created_at) ?? new Date(),
+        clean(u.designation) || ROLE_NAME[u.role_id] || null,
       ],
     );
     newUserId.set(u.user_id, row.id);

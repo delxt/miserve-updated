@@ -1,14 +1,5 @@
 import type { Ticket } from "@/db/schema";
-
-function list(json: string | null) {
-  if (!json) return [];
-  try {
-    const v = JSON.parse(json);
-    return Array.isArray(v) ? v.map(String) : [String(v)];
-  } catch {
-    return [json];
-  }
-}
+import { describeTypes, parseAction } from "@/lib/request-types";
 
 /**
  * Fields carried over from the original MIServe: every request type the requester
@@ -21,12 +12,11 @@ export function LegacyFields({
   ticket: Pick<Ticket, "requestTypes" | "requestTypeSpecify" | "actionTaken" | "furtherActions" | "remarks">;
   showStaffNotes?: boolean;
 }) {
-  const types = list(ticket.requestTypes);
+  const types = describeTypes(ticket.requestTypes, ticket.requestTypeSpecify);
   const rows: [string, string][] = [];
   if (types.length) rows.push(["Request types", types.join(", ")]);
-  if (ticket.requestTypeSpecify) rows.push(["Others (specify)", ticket.requestTypeSpecify]);
   if (showStaffNotes) {
-    if (ticket.actionTaken) rows.push(["Action taken", ticket.actionTaken]);
+    if (ticket.actionTaken) rows.push(["Action taken", parseAction(ticket.actionTaken) ?? ""]);
     if (ticket.furtherActions) rows.push(["Further actions", ticket.furtherActions]);
     if (ticket.remarks) rows.push(["Remarks", ticket.remarks]);
   }

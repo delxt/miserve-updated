@@ -10,6 +10,7 @@ import { getCurrentUser, requireUser } from "@/lib/auth";
 import type { ActionState } from "@/lib/action-state";
 import { checkTrackingKey, clientIp, rateLimit, trackingKey, trackingUrl } from "@/lib/guest";
 import { PUBLIC_LIMITS, pickFiles, saveFile } from "@/lib/uploads";
+import { ACTIONS, OTHERS } from "@/lib/request-types";
 import {
   PRIORITIES,
   STATUSES,
@@ -27,7 +28,7 @@ import {
   type Status,
 } from "@/lib/workflow";
 
-const { tickets, ticketEvents, attachments, users } = schema;
+const { tickets, ticketEvents, attachments, users, categories } = schema;
 type TicketRow = typeof tickets.$inferSelect;
 
 /** Who is acting: a signed-in user, or a public requester holding the ticket's tracking key. */
@@ -94,13 +95,35 @@ const requestSchema = z.object({
   requesterType: z.enum(["student", "faculty", "staff"], { message: "Choose student, faculty or staff." }),
   idNumber: optional(40),
   departmentId: z.coerce.number().int().positive("Choose the office or department."),
-  categoryId: z.coerce.number().int().positive("Choose the kind of problem."),
+  requestTypes: z.array(z.string().trim().max(120)).min(1, "Tick at least one type of request.").max(30),
+  requestTypeSpecify: optional(200),
   subject: z.string().trim().min(4, "Write a short subject.").max(150),
   description: z.string().trim().min(10, "Describe the problem in a bit more detail.").max(5000),
   location: optional(150),
   priority: z.enum(PRIORITIES).default("normal"),
   consent: z.literal("on", { message: "Please agree to the data privacy notice." }),
 });
+
+/**
+ * Checks the ticked request types against the active list and picks the main type
+ * that reports group the ticket under (the first one ticked, else Others).
+ */
+async function pickRequestTypes(raw: string[], specify: string | null) {
+  const cats = await db
+    .select({ id: categories.id, name: categories.name, parentId: categories.parentId })
+    .from(categories)
+    .where(eq(categories.active, true));
+  const byName = new Map(cats.map((c) => [c.name, c]));
+  const names = [...new Set(raw)].filter((n) => n === OTHERS || byName.has(n));
+  if (!names.length) return { error: "Tick at least one type of request." };
+  const others = names.includes(OTHERS);
+  if (others && !specify) return { error: "Please specify the other type of request." };
+  const first = names.map((n) => byName.get(n)).find(Boolean);
+  const othersCat = cats.find((c) => c.name === OTHERS && c.parentId == null);
+  const categoryId = first ? (first.parentId ?? first.id) : (othersCat ?? cats.find((c) => c.parentId == null))?.id;
+  if (!categoryId) return { error: "Request types are not set up yet. Please tell the MIS office." };
+  return { names, specify: others ? specify : null, categoryId };
+}
 
 /**
  * Files a support request. Works without an account (public landing page form) and
@@ -122,7 +145,8 @@ export async function submitRequest(_: ActionState, form: FormData): Promise<Act
     requesterType: form.get("requesterType") ?? "",
     idNumber: form.get("idNumber") ?? undefined,
     departmentId: form.get("departmentId") ?? "",
-    categoryId: form.get("categoryId") ?? "",
+    requestTypes: form.getAll("requestTypes").map(String),
+    requestTypeSpecify: form.get("requestTypeSpecify") ?? undefined,
     subject: form.get("subject") ?? "",
     description: form.get("description") ?? "",
     location: form.get("location") ?? undefined,
@@ -133,6 +157,8 @@ export async function submitRequest(_: ActionState, form: FormData): Promise<Act
   const { files, error } = pickFiles(form, "attachments", user ? undefined : PUBLIC_LIMITS);
   if (error) return { error };
   const v = parsed.data;
+  const picked = await pickRequestTypes(v.requestTypes, v.requestTypeSpecify);
+  if ("error" in picked) return picked;
   const now = new Date();
 
   let created: TicketRow | null = null;
@@ -151,7 +177,9 @@ export async function submitRequest(_: ActionState, form: FormData): Promise<Act
             requesterIdNumber: v.idNumber,
             consentAt: now,
             contactNumber: v.phone,
-            categoryId: v.categoryId,
+            categoryId: picked.categoryId,
+            requestTypes: JSON.stringify(picked.names),
+            requestTypeSpecify: picked.specify,
             departmentId: v.departmentId,
             subject: v.subject,
             description: v.description,
@@ -356,4 +384,46 @@ export async function rateTicket(_: ActionState, form: FormData): Promise<Action
   });
   refresh(t.code);
   return { ok: "Thank you for your feedback!" };
+}
+
+const actionSchema = z.object({
+  actionTaken: z.enum(ACTIONS).nullable(),
+  furtherActions: z.string().trim().max(3000),
+  remarks: z.string().trim().max(3000),
+});
+
+/**
+ * The MIS part of the paper form: action taken (for evaluation / approved / rejected),
+ * further actions needed, and remarks. Each save is kept in the history.
+ */
+export async function updateAction(_: ActionState, form: FormData): Promise<ActionState> {
+  const user = await requireUser(["technician", "admin"]);
+  const r = await resolve(form);
+  if ("error" in r) return r;
+  const { t } = r;
+  const parsed = actionSchema.safeParse({
+    actionTaken: form.get("actionTaken") || null,
+    furtherActions: form.get("furtherActions") ?? "",
+    remarks: form.get("remarks") ?? "",
+  });
+  if (!parsed.success) return { error: "Choose one of the listed actions." };
+  const v = parsed.data;
+  const next = { actionTaken: v.actionTaken, furtherActions: v.furtherActions || null, remarks: v.remarks || null };
+  const changed: string[] = [];
+  if (next.actionTaken !== (t.actionTaken ?? null)) changed.push(`Action taken: ${next.actionTaken ?? "cleared"}`);
+  if (next.furtherActions !== (t.furtherActions ?? null))
+    changed.push(`Further actions: ${next.furtherActions ?? "cleared"}`);
+  if (next.remarks !== (t.remarks ?? null)) changed.push(`Remarks: ${next.remarks ?? "cleared"}`);
+  if (!changed.length) return { ok: "No change." };
+
+  await db.update(tickets).set({ ...next, updatedAt: new Date() }).where(eq(tickets.id, t.id));
+  await db.insert(ticketEvents).values({
+    ticketId: t.id,
+    actorId: user.id,
+    actorName: user.fullName,
+    type: "action",
+    body: changed.join("\n"),
+  });
+  refresh(t.code);
+  return { ok: "Action saved." };
 }

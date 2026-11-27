@@ -16,12 +16,13 @@ import { fmtDateTime } from "@/lib/format";
 import { PriorityBadge, StatusBadge } from "@/components/status-badge";
 import { ActivityList, AttachmentList } from "@/components/ticket-timeline";
 import { LegacyFields } from "@/components/legacy-fields";
+import { parseAction } from "@/lib/request-types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { CreatedToast } from "./created-toast";
-import { AssignForm, CommentForm, PriorityForm, RatingForm, StatusActions } from "@/components/ticket-forms";
+import { ActionForm, AssignForm, CommentForm, PriorityForm, RatingForm, StatusActions } from "@/components/ticket-forms";
 
 export async function generateMetadata({ params }: PageProps<"/requests/[code]">): Promise<Metadata> {
   return { title: (await params).code };
@@ -118,6 +119,14 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/r
                   />
                 )}
                 {staff && <PriorityForm code={t.code!} current={t.priority} />}
+                {staff && (
+                  <ActionForm
+                    code={t.code!}
+                    actionTaken={parseAction(t.actionTaken)}
+                    furtherActions={t.furtherActions}
+                    remarks={t.remarks}
+                  />
+                )}
               </CardContent>
             </Card>
           )}

@@ -1,52 +1,74 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { and, desc, eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { getCurrentUser } from "@/lib/auth";
 import { checkTrackingKey } from "@/lib/guest";
 import { getTicketByCode } from "@/lib/queries";
-import { fmtDate, fmtDateTime } from "@/lib/format";
-import { PRIORITY_LABELS, STATUS_LABELS, canView } from "@/lib/workflow";
-import { getSettings } from "@/lib/public-content";
-import { Seal } from "@/components/landing/seal";
+import { canView } from "@/lib/workflow";
+import {
+  ACTIONS,
+  isTicked,
+  othersTicked,
+  parseAction,
+  parseTypes,
+  typeColumns,
+  unmatchedTypes,
+} from "@/lib/request-types";
 import { PrintButton } from "./print-button";
 
-export const metadata: Metadata = { title: "MIS Support Request Form", robots: { index: false } };
+export const metadata: Metadata = { title: "Request Support Form", robots: { index: false } };
 
-const TYPE_LABEL = { student: "Student", faculty: "Faculty", staff: "Staff" } as const;
+const longDate = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Manila", dateStyle: "long" });
 
-function Row({ label, value, wide }: { label: string; value: React.ReactNode; wide?: boolean }) {
-  return (
-    <div className={`flex border-b border-zinc-400 ${wide ? "col-span-2" : ""}`}>
-      <div className="w-40 shrink-0 border-r border-zinc-400 bg-zinc-100 px-2 py-1.5 text-[11px] font-semibold uppercase">
-        {label}
-      </div>
-      <div className="min-h-8 min-w-0 flex-1 px-2 py-1.5 text-sm break-words whitespace-pre-wrap [overflow-wrap:anywhere]">
-        {value || " "}
-      </div>
-    </div>
-  );
+/** A printed tick box, drawn with CSS so it looks the same in every browser and PDF. */
+function Box({ on }: { on: boolean }) {
+  return <span className={`rsf-box${on ? " on" : ""}`} aria-label={on ? "checked" : "not checked"} />;
 }
 
-function Box({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="border border-zinc-500">
-      <h2 className="border-b border-zinc-500 bg-brand-purple px-2 py-1 text-xs font-bold tracking-wide text-white uppercase print:bg-brand-midnight">
-        {title}
-      </h2>
-      <div className="grid grid-cols-2 [&>*:nth-last-child(-n+1)]:border-b-0">{children}</div>
-    </section>
-  );
-}
-
-function Sign({ label, name }: { label: string; name?: string | null }) {
-  return (
-    <div className="flex flex-col items-center gap-1 text-center">
-      <div className="h-8 w-full border-b border-white/10 text-sm leading-8 font-semibold uppercase">{name ?? ""}</div>
-      <span className="text-[11px] text-zinc-600">{label}</span>
-    </div>
-  );
-}
+const CSS = `
+.rsf{font-family:Arial,Helvetica,sans-serif;color:#000;font-size:10.5pt;line-height:1.35}
+.rsf-page{width:210mm;min-height:297mm;padding:14mm 18mm 12mm;margin:0 auto;background:#fff;display:flex;flex-direction:column}
+.rsf-hdr{display:flex;align-items:center;gap:4mm}
+.rsf-hdr .seal{width:21mm;height:21mm;object-fit:contain}
+.rsf-hdr .txt{flex:1;font-size:10.5pt;line-height:1.3;white-space:nowrap}
+.rsf-hdr .txt b{font-size:12.5pt;letter-spacing:.1px}
+.rsf-hdr .office{display:inline-block;border-bottom:1px solid #000;padding-right:6mm}
+.rsf-hdr .core{font-family:"Times New Roman",Times,serif;font-style:italic;font-size:10.5pt}
+.rsf-hdr .core b{font-size:11pt}
+.rsf-hdr .right{display:flex;align-items:center;gap:2.5mm}
+.rsf-hdr .bp{height:18mm;width:auto}
+.rsf-hdr .iso{height:16mm;width:auto}
+.rsf h1{text-align:center;font-size:15pt;font-weight:700;margin:9mm 0 6mm}
+.rsf .sec{font-weight:700;margin:0 0 3mm}
+.rsf .sec i,.rsf .plain i{font-weight:400}
+.rsf-info{display:grid;grid-template-columns:auto 1fr auto 1fr;column-gap:3mm;row-gap:1.2mm;margin:0 0 6mm 2mm;align-items:end}
+.rsf-info .v{border-bottom:1px solid #000;min-height:5.5mm;padding:0 1mm;font-size:10pt;overflow-wrap:anywhere}
+.rsf-ticket{display:inline-flex;border:1px solid #000;margin:0 0 6mm}
+.rsf-ticket span{padding:.6mm 2mm}
+.rsf-ticket span+span{border-left:1px solid #000;min-width:68mm;font-weight:700}
+.rsf-types{display:grid;grid-template-columns:repeat(5,1fr);gap:0 2mm;margin:0 0 5mm 2mm}
+.rsf-types div{display:flex;flex-direction:column;gap:.9mm}
+.rsf-types .spec{font-style:italic}
+.rsf-types .spec-v{font-size:9pt;border-bottom:1px solid #000;overflow-wrap:anywhere}
+.rsf-box{display:inline-block;width:3.4mm;height:3.4mm;border:1px solid #000;margin-right:1.8mm;vertical-align:-.4mm;position:relative;flex:none}
+.rsf-box.on::after{content:"";position:absolute;left:.95mm;top:.1mm;width:1.1mm;height:2.2mm;border:solid #000;border-width:0 .45mm .45mm 0;transform:rotate(45deg)}
+.rsf-text{border:1px solid #000;padding:1.5mm 2mm;min-height:30mm;margin:0 0 5mm;white-space:pre-wrap;overflow-wrap:anywhere}
+.rsf-text.small{font-size:8.5pt;line-height:1.3}
+.rsf-text .l{display:block;margin-bottom:1mm}
+.rsf-row{display:flex;align-items:center;gap:7mm;margin:0 0 5mm 2mm;flex-wrap:wrap}
+.rsf-row .lbl{min-width:30mm}
+.rsf-sign{margin:9mm 0 0 2mm}
+.rsf-sign .cols{display:flex;justify-content:space-between;margin-top:12mm;text-align:center}
+.rsf-sign .cols>div{width:58mm}
+.rsf-sign .name{font-weight:700;min-height:5mm;font-size:10pt}
+.rsf-sign .name.upper{text-transform:uppercase}
+.rsf-sign .line{border-top:1px solid #000;padding-top:.5mm}
+.rsf-ftr{margin-top:auto;padding-top:6mm;font-size:8pt}
+@media screen{.rsf-page{box-shadow:0 8px 30px -12px rgba(16,24,40,.35)}}
+@page{size:A4;margin:0}
+@media print{.rsf-page{width:210mm;min-height:0;height:296mm;overflow:hidden;box-shadow:none}}
+`;
 
 export default async function PrintPage({ params, searchParams }: PageProps<"/print/[code]">) {
   const { code } = await params;
@@ -62,89 +84,158 @@ export default async function PrintPage({ params, searchParams }: PageProps<"/pr
     if (!user || !canView(user, t)) notFound();
   }
 
-  const [settings, [resolution]] = await Promise.all([
-    getSettings(),
-    db
-      .select({ body: schema.ticketEvents.body })
-      .from(schema.ticketEvents)
-      .where(and(eq(schema.ticketEvents.ticketId, t.id), eq(schema.ticketEvents.toStatus, "resolved")))
-      .orderBy(desc(schema.ticketEvents.createdAt))
-      .limit(1),
-  ]);
+  const cats = await db
+    .select({
+      id: schema.categories.id,
+      name: schema.categories.name,
+      parentId: schema.categories.parentId,
+      sortOrder: schema.categories.sortOrder,
+    })
+    .from(schema.categories)
+    .where(eq(schema.categories.active, true))
+    .orderBy(asc(schema.categories.sortOrder));
+
+  const selected = parseTypes(t.requestTypes);
+  // Tickets filed before multi-select only have the main category.
+  if (!selected.length && row.category) selected.push(row.category);
+  const columns = typeColumns(cats);
+  const othersText = [...unmatchedTypes(selected, cats), t.requestTypeSpecify].filter(Boolean).join(", ");
+  const action = parseAction(t.actionTaken);
+  const completed = t.status === "resolved" || t.status === "closed";
+  const notCompleted = !completed && t.status !== "cancelled";
+  const doneAt = t.resolvedAt ?? (t.status === "closed" ? t.closedAt : null);
+  const position =
+    row.assigneePosition || (row.assigneeRole === "admin" ? "MIS Administrator" : row.assigneeName ? "MIS Technician" : "");
+  const issue = t.subject && !t.description.startsWith(t.subject) ? `${t.subject}\n${t.description}` : t.description;
 
   return (
     <div className="min-h-screen bg-border py-8 print:bg-white print:py-0">
-      <div className="no-print mx-auto mb-4 flex max-w-[210mm] justify-end gap-2 px-4">
+      <style>{CSS}</style>
+      <div className="no-print mx-auto mb-4 flex max-w-[210mm] items-center justify-between gap-2 px-4">
+        <p className="text-sm text-muted-foreground">Print it, or choose “Save as PDF” in the print window.</p>
         <PrintButton />
       </div>
-      <article className="mx-auto flex max-w-[210mm] flex-col gap-4 bg-white p-[12mm] text-zinc-900 shadow-lg print:max-w-none print:p-0 print:shadow-none">
-        <header className="flex items-center gap-4 border-b-2 border-brand-purple pb-3">
-          <Seal size={64} />
-          <div className="flex-1 text-center">
-            <p className="text-xs">Republic of the Philippines</p>
-            <p className="text-base font-bold uppercase">Bohol Island State University</p>
-            <p className="text-sm">{settings.campusName}</p>
-            <p className="text-sm font-semibold">{settings.officeName}</p>
+      <div className="rsf">
+        <article className="rsf-page">
+          <header className="rsf-hdr">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className="seal" src="/form/bisu-seal.png" alt="BISU seal" />
+            <div className="txt">
+              <div>Republic of the Philippines</div>
+              <b>BOHOL ISLAND STATE UNIVERSITY</b>
+              <div>Cogtong, Candijay, 6312, Bohol, Philippines</div>
+              <div>
+                Office of the <span className="office">Management Information System</span>
+              </div>
+              <div className="core">
+                <b>B</b>alance | <b>I</b>ntegrity | <b>S</b>tewardship | <b>U</b>prightness
+              </div>
+            </div>
+            <div className="right">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img className="bp" src="/form/bagong-pilipinas.png" alt="Bagong Pilipinas" />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img className="iso" src="/form/iso-certified.jpg" alt="ISO 9001:2015 certified" />
+            </div>
+          </header>
+
+          <h1>REQUEST SUPPORT FORM</h1>
+
+          <p className="sec">
+            Basic Information: <i>(To be filled by requesting officer)</i>
+          </p>
+          <div className="rsf-info">
+            <span>Date:</span>
+            <span className="v">{longDate.format(t.createdAt)}</span>
+            <span>User:</span>
+            <span className="v">{row.requesterName}</span>
+            <span>Department:</span>
+            <span className="v">{row.department ?? ""}</span>
+            <span>Location:</span>
+            <span className="v">{t.location || row.department || ""}</span>
           </div>
-          <div className="w-16" />
-        </header>
 
-        <div className="flex items-end justify-between">
-          <h1 className="text-lg font-extrabold tracking-wide uppercase">MIS Support Request Form</h1>
-          <div className="text-right text-sm">
-            <p>
-              Ticket No.: <span className="font-bold">{t.code}</span>
-            </p>
-            <p>Date filed: {fmtDateTime(t.createdAt)}</p>
+          <p className="plain" style={{ marginBottom: "3mm" }}>
+            Request Status <i>(To be filled by the MIS Staff)</i>
+          </p>
+          <div className="rsf-ticket">
+            <span>Ticket No.:</span>
+            <span>{t.code}</span>
           </div>
-        </div>
 
-        <Box title="Requester information">
-          <Row label="Full name" value={row.requesterName} wide />
-          <Row label="Classification" value={row.requesterType ? TYPE_LABEL[row.requesterType] : ""} />
-          <Row label="ID number" value={row.requesterIdNumber} />
-          <Row label="Office / Dept." value={row.department} wide />
-          <Row label="Email" value={row.requesterEmail} />
-          <Row label="Contact no." value={row.requesterPhone ?? t.contactNumber} />
-        </Box>
+          <p className="sec">
+            Type of Request: <i>(Check the boxes below)</i>
+          </p>
+          <div className="rsf-types" style={{ gridTemplateColumns: `repeat(${columns.length + 1}, 1fr)` }}>
+            {columns.map((col) => (
+              <div key={col[0].name}>
+                {col.map((i) => (
+                  <span key={i.name}>
+                    <Box on={isTicked(selected, i)} />
+                    {i.label}
+                  </span>
+                ))}
+              </div>
+            ))}
+            <div>
+              <span>
+                <Box on={othersTicked(selected, t.requestTypeSpecify, cats)} />
+                Others
+              </span>
+              <span className="spec">Pls. Specify</span>
+              {othersText && <span className="spec-v">{othersText}</span>}
+            </div>
+          </div>
 
-        <Box title="Request details">
-          <Row
-            label="Type of problem"
-            value={
-              t.requestTypes
-                ? [...(JSON.parse(t.requestTypes) as string[]), t.requestTypeSpecify].filter(Boolean).join(", ")
-                : row.category
-            }
-          />
-          <Row label="Urgency" value={PRIORITY_LABELS[t.priority]} />
-          <Row label="Subject" value={t.subject} wide />
-          <Row label="Description" value={t.description} wide />
-          <Row label="Location" value={t.location} wide />
-        </Box>
+          <div className={`rsf-text${issue.length > 900 ? " small" : ""}`}>
+            <span className="l">Issue Description:</span>
+            {issue.length > 2400 ? `${issue.slice(0, 2400)}… (continued in MIServe)` : issue}
+          </div>
 
-        <Box title="For MIS office use">
-          <Row label="Status" value={STATUS_LABELS[t.status]} />
-          <Row label="Technician" value={row.assigneeName} />
-          <Row label="Date resolved" value={t.resolvedAt ? fmtDate(t.resolvedAt) : ""} />
-          <Row label="Date closed" value={t.closedAt ? fmtDate(t.closedAt) : ""} />
-          <Row label="Action taken" value={t.actionTaken ?? resolution?.body} wide />
-          {t.furtherActions && <Row label="Further actions" value={t.furtherActions} wide />}
-          {t.remarks && <Row label="Remarks" value={t.remarks} wide />}
-          <Row label="Rating" value={t.rating ? `${t.rating} / 5${t.feedback ? ` — ${t.feedback}` : ""}` : ""} wide />
-        </Box>
+          <div className="rsf-row">
+            <span className="lbl">Action Taken:</span>
+            {ACTIONS.map((a) => (
+              <span key={a}>
+                <Box on={action === a} />
+                {a}
+              </span>
+            ))}
+          </div>
 
-        <div className="mt-6 grid grid-cols-3 gap-8">
-          <Sign label="Requested by (signature over printed name)" name={row.requesterName} />
-          <Sign label="Attended by (MIS)" name={row.assigneeName} />
-          <Sign label="Noted by (MIS Director)" />
-        </div>
+          <div className={`rsf-text${(t.furtherActions?.length ?? 0) > 700 ? " small" : ""}`}>
+            <span className="l">Further Actions Needed:</span>
+            {t.furtherActions ?? ""}
+          </div>
 
-        <p className="mt-4 text-[10px] leading-snug text-zinc-500">
-          Personal information on this form is collected only to process this IT support request, in accordance with
-          the Data Privacy Act of 2012 (RA 10173). Generated by MIServe on {fmtDateTime(new Date())}.
-        </p>
-      </article>
+          <div className="rsf-row">
+            <span className="lbl">Status:</span>
+            <span>
+              <Box on={completed} />
+              Completed
+            </span>
+            <span>
+              <Box on={notCompleted} />
+              Not Completed
+            </span>
+          </div>
+
+          <div className="rsf-sign">
+            <p>Checked by:</p>
+            <div className="cols">
+              <div>
+                <div className="name upper">{row.assigneeName ?? ""}</div>
+                <div className="line">{position || "<Name & Signature>"}</div>
+              </div>
+              <div>
+                <div className="name">{doneAt ? longDate.format(doneAt) : ""}</div>
+                <div className="line">Date Completed</div>
+              </div>
+            </div>
+          </div>
+
+          <footer className="rsf-ftr">F-ADF-MIS-001 &nbsp;| &nbsp;Rev. 2 &nbsp;| &nbsp;07/01/24 &nbsp;| &nbsp;Page 1 of 1</footer>
+        </article>
+      </div>
     </div>
   );
 }

@@ -28,6 +28,8 @@ export const eventType = pgEnum("event_type", [
   "status_change",
   "assignment",
   "rating",
+  // MIS office updated the action taken / further actions / remarks (paper form fields).
+  "action",
 ]);
 
 export const departments = pgTable("departments", {
@@ -58,6 +60,8 @@ export const users = pgTable("users", {
   requesterType: requesterType("requester_type"),
   idNumber: text("id_number"),
   phone: text("phone"),
+  // Job title printed under the signature on the request form (MIS Technician, OJT, …).
+  position: text("position"),
   departmentId: integer("department_id").references(() => departments.id),
   active: boolean("active").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

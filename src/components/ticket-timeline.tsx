@@ -10,6 +10,7 @@ const TYPE_TEXT = {
   status_change: "changed the status",
   assignment: "updated the assignment",
   rating: "rated the service",
+  action: "updated the action taken",
 } as const;
 
 export type TimelineEvent = {

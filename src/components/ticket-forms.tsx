@@ -2,7 +2,9 @@
 
 import { useActionState, useRef, useState } from "react";
 import { StarIcon } from "lucide-react";
-import { addComment, assignTicket, changeStatus, rateTicket, setPriority } from "@/app/actions/tickets";
+import { addComment, assignTicket, changeStatus, rateTicket, setPriority, updateAction } from "@/app/actions/tickets";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { ACTIONS } from "@/lib/request-types";
 import { SubmitButton, useActionToast, withToast } from "@/components/form-bits";
 import { FormSelect } from "@/components/native-select";
 import { Button } from "@/components/ui/button";
@@ -244,5 +246,70 @@ export function RatingForm({ code, trackKey }: { code: string; trackKey?: string
         Send feedback
       </SubmitButton>
     </form>
+  );
+}
+
+/** The MIS part of the paper form: action taken, further actions needed and remarks. */
+export function ActionForm({
+  code,
+  actionTaken,
+  furtherActions,
+  remarks,
+}: {
+  code: string;
+  actionTaken: string | null;
+  furtherActions: string | null;
+  remarks: string | null;
+}) {
+  const [open, setOpen] = useState(false);
+  const [, action] = useActionState(
+    withToast(updateAction, () => setOpen(false)),
+    undefined,
+  );
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-sm font-medium">Action taken</p>
+      <p className="text-sm text-muted-foreground">{actionTaken ?? "Not set yet"}</p>
+      <Button variant="secondary" className="w-full justify-start" onClick={() => setOpen(true)}>
+        Update action taken
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent>
+          <form action={action} className="flex flex-col gap-4">
+            <DialogHeader>
+              <DialogTitle>Action taken</DialogTitle>
+              <DialogDescription>This fills the MIS part of the printed request form.</DialogDescription>
+            </DialogHeader>
+            <input type="hidden" name="code" value={code} />
+            <RadioGroup name="actionTaken" defaultValue={actionTaken ?? undefined} aria-label="Action taken" className="grid gap-2">
+              {ACTIONS.map((a) => (
+                <Label
+                  key={a}
+                  htmlFor={`act-${a}`}
+                  className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg border border-border px-3 text-sm font-medium transition-colors hover:bg-muted has-[[data-state=checked]]:border-brand-purple has-[[data-state=checked]]:bg-brand-purple-soft has-[[data-state=checked]]:text-brand-purple"
+                >
+                  <RadioGroupItem id={`act-${a}`} value={a} />
+                  {a}
+                </Label>
+              ))}
+            </RadioGroup>
+            <div className="grid gap-2">
+              <Label htmlFor="furtherActions">Further actions needed</Label>
+              <Textarea id="furtherActions" name="furtherActions" rows={3} maxLength={3000} defaultValue={furtherActions ?? ""} />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="remarks">Remarks</Label>
+              <Textarea id="remarks" name="remarks" rows={2} maxLength={3000} defaultValue={remarks ?? ""} />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+                Cancel
+              </Button>
+              <SubmitButton pendingText="Saving…">Save action</SubmitButton>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </div>
   );
 }

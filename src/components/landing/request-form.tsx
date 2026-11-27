@@ -1,11 +1,13 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState } from "react";
+import type { TypeCategory } from "@/lib/request-types";
 import Link from "next/link";
 import { FileUpIcon, ShieldCheckIcon, XIcon } from "lucide-react";
 import { submitRequest } from "@/app/actions/tickets";
 import { FormError, SubmitButton, keepValuesOnSubmit } from "@/components/form-bits";
 import { FormSelect } from "@/components/native-select";
+import { RequestTypePicker } from "@/components/request-type-picker";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,7 +17,7 @@ import { fmtBytes } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { PRIORITIES, PRIORITY_LABELS } from "@/lib/workflow";
 
-type Opt = { id: number; name: string; description?: string | null };
+type Opt = { id: number; name: string };
 
 const TYPES = [
   { value: "student", label: "Student" },
@@ -72,7 +74,7 @@ export function RequestForm({
   maxMb,
   onBehalf,
 }: {
-  categories: Opt[];
+  categories: TypeCategory[];
   departments: Opt[];
   maxFiles: number;
   maxMb: number;
@@ -80,11 +82,9 @@ export function RequestForm({
   onBehalf?: boolean;
 }) {
   const [state, action, pending] = useActionState(submitRequest, undefined);
-  const [categoryId, setCategoryId] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
   const errorRef = useRef<HTMLDivElement>(null);
-  const hint = categories.find((c) => String(c.id) === categoryId)?.description;
 
   useEffect(() => {
     if (state?.error) errorRef.current?.scrollIntoView({ block: "center" });
@@ -160,24 +160,7 @@ export function RequestForm({
       </Step>
 
       <Step n={2} title="Your concern" hint="Tell us what is wrong. The more detail, the faster we can fix it.">
-        <Field label="Type of problem" htmlFor="categoryId">
-          <FormSelect
-            id="categoryId"
-            name="categoryId"
-            required
-            onValueChange={setCategoryId}
-            options={categories.map((c) => ({ value: String(c.id), label: c.name }))}
-          />
-          {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
-        </Field>
-        <Field label="How urgent is it?" htmlFor="priority">
-          <FormSelect
-            id="priority"
-            name="priority"
-            defaultValue="normal"
-            options={PRIORITIES.map((p) => ({ value: p, label: PRIORITY_LABELS[p] }))}
-          />
-        </Field>
+        <RequestTypePicker categories={categories} />
         <Field label="Subject" htmlFor="subject" className="sm:col-span-2">
           <Input id="subject" name="subject" required maxLength={150} placeholder="e.g. No internet in Faculty Room 2" />
         </Field>
@@ -191,8 +174,16 @@ export function RequestForm({
             placeholder="What happened, since when, and what you have already tried. Include any error message."
           />
         </Field>
-        <Field label="Location (building / room)" htmlFor="location" optional className="sm:col-span-2">
+        <Field label="Location (building / room)" htmlFor="location" optional>
           <Input id="location" name="location" maxLength={150} placeholder="e.g. Admin Bldg, Registrar's Office" />
+        </Field>
+        <Field label="How urgent is it?" htmlFor="priority">
+          <FormSelect
+            id="priority"
+            name="priority"
+            defaultValue="normal"
+            options={PRIORITIES.map((p) => ({ value: p, label: PRIORITY_LABELS[p] }))}
+          />
         </Field>
       </Step>
 
