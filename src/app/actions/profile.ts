@@ -12,6 +12,7 @@ const profileSchema = z.object({
   phone: z.string().trim().max(30).optional(),
   idNumber: z.string().trim().max(40).optional(),
   departmentId: z.string().optional(),
+  position: z.string().trim().max(120).optional(),
 });
 
 export async function updateProfile(_: ActionState, form: FormData): Promise<ActionState> {
@@ -26,6 +27,7 @@ export async function updateProfile(_: ActionState, form: FormData): Promise<Act
       phone: v.phone || null,
       idNumber: v.idNumber || null,
       departmentId: v.departmentId ? Number(v.departmentId) : null,
+      position: v.position || null,
     })
     .where(eq(schema.users.id, user.id));
   revalidatePath("/", "layout");

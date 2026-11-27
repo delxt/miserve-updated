@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { googleConfig } from "@/lib/google-auth";
+import { Separator } from "@/components/ui/separator";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Staff sign in" };
@@ -29,8 +30,8 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
     <>
       <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-5 shadow-[0_20px_50px_-20px_rgba(21,17,46,0.35)] sm:p-8">
-        <h1 className="text-center text-2xl font-extrabold text-brand-purple">Welcome back</h1>
-        <p className="mt-1 text-center text-sm text-muted-foreground">Sign in with your MIS staff account.</p>
+        <h1 className="text-2xl font-extrabold text-brand-purple">Welcome back</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Sign in to pick up right where you left off.</p>
         {message && (
           <p role="alert" className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-center text-sm text-red-700">
             {message}
@@ -40,12 +41,14 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           <>
             <a
               href="/api/auth/google"
-              className="mt-6 flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-border bg-card text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+              className="mt-6 flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-muted text-sm font-semibold text-foreground transition-colors hover:bg-brand-purple-soft focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
             >
-              <GoogleIcon /> Sign in with Google
+              <GoogleIcon /> Continue with Google
             </a>
-            <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground">
-              <span className="h-px flex-1 bg-border" /> or use your email <span className="h-px flex-1 bg-border" />
+            <div className="my-5 flex items-center gap-3">
+              <Separator className="flex-1" />
+              <span className="text-xs font-medium tracking-widest text-muted-foreground uppercase">or</span>
+              <Separator className="flex-1" />
             </div>
           </>
         )}

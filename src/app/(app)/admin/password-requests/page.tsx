@@ -7,16 +7,16 @@ import { requireUser } from "@/lib/auth";
 import { fmtDateTime } from "@/lib/format";
 import { PageHeader } from "@/components/page-header";
 import { ApproveResetButton, RejectResetButton } from "@/components/reset-actions";
-import { Badge } from "@/components/ui/badge";
+import { PersonCell, StatusPill, tableHeadRow } from "@/components/account-bits";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 export const metadata: Metadata = { title: "Password requests" };
 
 const STATUS = {
-  pending: { label: "Pending", variant: "warning" },
-  approved: { label: "Approved", variant: "success" },
-  rejected: { label: "Rejected", variant: "secondary" },
+  pending: { label: "Pending", tone: "warning" },
+  approved: { label: "Approved", tone: "success" },
+  rejected: { label: "Rejected", tone: "muted" },
 } as const;
 
 export default async function PasswordRequestsPage() {
@@ -41,7 +41,7 @@ export default async function PasswordRequestsPage() {
       <Card className="overflow-hidden py-0">
         <Table>
           <TableHeader>
-            <TableRow>
+            <TableRow className={tableHeadRow}>
               <TableHead className="pl-4">Account</TableHead>
               <TableHead className="hidden md:table-cell">Reason</TableHead>
               <TableHead className="hidden sm:table-cell">Asked</TableHead>
@@ -63,15 +63,14 @@ export default async function PasswordRequestsPage() {
             {rows.map(({ p: r, name, handler: by }) => (
               <TableRow key={r.id}>
                 <TableCell className="pl-4">
-                  <span className="block font-medium">{name}</span>
-                  <span className="block text-xs text-muted-foreground">{r.email}</span>
+                  <PersonCell name={name} email={r.email} />
                 </TableCell>
                 <TableCell className="hidden max-w-72 md:table-cell">
                   <span className="line-clamp-2 text-sm">{r.reason ?? "—"}</span>
                 </TableCell>
                 <TableCell className="hidden text-xs text-muted-foreground sm:table-cell">{fmtDateTime(r.createdAt)}</TableCell>
                 <TableCell>
-                  <Badge variant={STATUS[r.status].variant}>{STATUS[r.status].label}</Badge>
+                  <StatusPill tone={STATUS[r.status].tone}>{STATUS[r.status].label}</StatusPill>
                   {by && <span className="mt-1 block text-xs text-muted-foreground">by {by}</span>}
                 </TableCell>
                 <TableCell className="pr-4 text-right whitespace-nowrap">

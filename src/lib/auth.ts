@@ -11,6 +11,7 @@ import type { Role } from "./workflow";
 // Unique name so it never clashes with other apps on localhost.
 const COOKIE = "miserve_session";
 const SESSION_DAYS = 7;
+const REMEMBER_DAYS = 30;
 
 function hashToken(token: string) {
   const secret = process.env.SESSION_SECRET;
@@ -26,9 +27,11 @@ export async function verifyPassword(password: string, hash: string) {
   return bcrypt.compare(password, hash);
 }
 
-export async function createSession(userId: string) {
+/** Starts a session: 7 days, or 30 when the user ticks "Keep me signed in". */
+export async function createSession(userId: string, remember = false) {
   const token = randomBytes(32).toString("base64url");
-  const expiresAt = new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000);
+  const days = remember ? REMEMBER_DAYS : SESSION_DAYS;
+  const expiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
   await db.insert(schema.sessions).values({ id: hashToken(token), userId, expiresAt });
   (await cookies()).set(COOKIE, token, {
     httpOnly: true,

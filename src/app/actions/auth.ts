@@ -26,8 +26,8 @@ export async function login(_: ActionState, form: FormData): Promise<ActionState
     return { error: "Wrong email or password." };
   }
   if (!user.active) return { error: "This account is deactivated. Please contact the MIS office." };
-  await createSession(user.id);
-  redirect("/dashboard");
+  await createSession(user.id, form.get("remember") === "on");
+  redirect(user.mustChangePassword ? "/change-password" : "/dashboard");
 }
 
 export async function logout() {

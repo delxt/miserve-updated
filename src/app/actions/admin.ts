@@ -18,6 +18,7 @@ const userSchema = z.object({
   idNumber: z.string().trim().max(40).optional(),
   phone: z.string().trim().max(30).optional(),
   departmentId: z.string().optional(),
+  position: z.string().trim().max(120).optional(),
   password: z.string().min(8, "Password must be at least 8 characters."),
 });
 
@@ -36,6 +37,7 @@ export async function createUser(_: ActionState, form: FormData): Promise<Action
     idNumber: v.idNumber || null,
     phone: v.phone || null,
     departmentId: v.departmentId ? Number(v.departmentId) : null,
+    position: v.position || null,
     passwordHash: await hashPassword(v.password),
   });
   revalidatePath("/admin/users");
@@ -44,6 +46,8 @@ export async function createUser(_: ActionState, form: FormData): Promise<Action
 
 const updateUserSchema = z.object({
   id: z.string().uuid(),
+  fullName: z.string().trim().min(2, "Enter the full name.").max(120),
+  position: z.string().trim().max(120).optional(),
   role: z.enum(["requester", "technician", "admin"]),
   departmentId: z.string().optional(),
   active: z.enum(["true", "false"]),
@@ -52,7 +56,7 @@ const updateUserSchema = z.object({
 export async function updateUser(_: ActionState, form: FormData): Promise<ActionState> {
   const me = await requireUser(["admin"]);
   const parsed = updateUserSchema.safeParse(Object.fromEntries(form));
-  if (!parsed.success) return { error: "Invalid input." };
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
   const v = parsed.data;
   if (v.id === me.id && (v.role !== "admin" || v.active === "false")) {
     return { error: "You cannot remove your own admin access." };
@@ -60,6 +64,8 @@ export async function updateUser(_: ActionState, form: FormData): Promise<Action
   await db
     .update(users)
     .set({
+      fullName: v.fullName,
+      position: v.position || null,
       role: v.role,
       departmentId: v.departmentId ? Number(v.departmentId) : null,
       active: v.active === "true",
