@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { randomInt } from "node:crypto";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { getCurrentUser, requireUser } from "@/lib/auth";
@@ -506,4 +506,76 @@ export async function takeTicket(_: ActionState, form: FormData): Promise<Action
   revalidatePath("/requests");
   revalidatePath("/dashboard");
   return { ok: `You took ${t.code}.` };
+}
+
+/** Statuses MIS staff can set on many requests at once from the requests list. */
+const BULK_TARGETS: Status[] = ["in_progress", "on_hold", "resolved", "closed", "cancelled"];
+
+/**
+ * Changes the status of several requests at once (MIS staff). Admins may set any of
+ * BULK_TARGETS; technicians follow the normal rules per request. Requests that already
+ * have that status, or that the user may not change, are skipped and counted.
+ */
+export async function bulkChangeStatus(ids: number[], status: string, note: string): Promise<ActionState> {
+  const user = await requireUser(["technician", "admin"]);
+  const to = status as Status;
+  if (!BULK_TARGETS.includes(to)) return { error: "Choose a status." };
+  const list = [...new Set(ids.map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 200);
+  if (!list.length) return { error: "Tick at least one request." };
+  const reason = String(note ?? "").trim().slice(0, 2000);
+  if ((to === "on_hold" || to === "cancelled") && !reason) return { error: "Please give a reason." };
+
+  const rows = await db
+    .select({
+      id: tickets.id,
+      code: tickets.code,
+      status: tickets.status,
+      requesterId: tickets.requesterId,
+      assignedToId: tickets.assignedToId,
+      resolvedAt: tickets.resolvedAt,
+    })
+    .from(tickets)
+    .where(inArray(tickets.id, list));
+  const actor: Actor = { id: user.id, role: user.role };
+  const now = new Date();
+  let changed = 0;
+  let skipped = 0;
+  for (const t of rows) {
+    if (t.status === to || !(user.role === "admin" || canTransition(actor, t, to))) {
+      skipped++;
+      continue;
+    }
+    const done = await db
+      .update(tickets)
+      .set({
+        status: to,
+        updatedAt: now,
+        resolvedAt: to === "resolved" ? now : to === "in_progress" ? null : t.resolvedAt,
+        closedAt: to === "closed" || to === "cancelled" ? now : null,
+      })
+      .where(and(eq(tickets.id, t.id), eq(tickets.status, t.status)))
+      .returning({ id: tickets.id });
+    if (!done.length) {
+      skipped++;
+      continue;
+    }
+    await db.insert(ticketEvents).values({
+      ticketId: t.id,
+      actorId: user.id,
+      actorName: user.fullName,
+      type: "status_change",
+      fromStatus: t.status,
+      toStatus: to,
+      body: reason || null,
+    });
+    refresh(t.code);
+    changed++;
+  }
+  revalidatePath("/requests");
+  revalidatePath("/dashboard");
+  const label = STATUS_LABELS[to];
+  if (!changed) return { error: `Nothing changed — the selected requests are already ${label} or can't be changed by you.` };
+  return {
+    ok: `${changed} request${changed === 1 ? "" : "s"} changed to ${label}.${skipped ? ` ${skipped} skipped (already ${label} or not allowed).` : ""}`,
+  };
 }

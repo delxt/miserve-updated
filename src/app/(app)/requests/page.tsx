@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { activeCategories, activeDepartments, listTickets, type TicketScope } from "@/lib/queries";
 import { OPEN_STATUSES, STATUSES, STATUS_LABELS, isStaff } from "@/lib/workflow";
 import { TakeButton } from "@/components/take-button";
+import { BulkStatus } from "@/components/bulk-status";
 import { fmtDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/page-header";
@@ -150,11 +151,17 @@ export default async function RequestsPage({ searchParams }: PageProps<"/request
         </CardContent>
       </Card>
 
+      <BulkStatus>
       <Card className="mt-4 overflow-hidden py-0">
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="pl-4">Code</TableHead>
+              {staff && (
+                <TableHead className="w-10 pl-4">
+                  <input type="checkbox" data-bulk-all aria-label="Select all requests on this page" className="size-4 cursor-pointer rounded accent-brand-purple align-middle" />
+                </TableHead>
+              )}
+              <TableHead className={staff ? "" : "pl-4"}>Code</TableHead>
               <TableHead>Subject</TableHead>
               {staff && <TableHead className="hidden md:table-cell">Requester</TableHead>}
               <TableHead className="hidden lg:table-cell">Category</TableHead>
@@ -167,14 +174,19 @@ export default async function RequestsPage({ searchParams }: PageProps<"/request
           <TableBody>
             {result.rows.length === 0 && (
               <TableRow>
-                <TableCell colSpan={8} className="py-10 text-center text-muted-foreground">
+                <TableCell colSpan={9} className="py-10 text-center text-muted-foreground">
                   No requests match these filters.
                 </TableCell>
               </TableRow>
             )}
             {result.rows.map((t) => (
-              <TableRow key={t.id}>
-                <TableCell className="pl-4">
+              <TableRow key={t.id} className="has-[input[data-bulk]:checked]:bg-brand-purple-soft/60">
+                {staff && (
+                  <TableCell className="w-10 pl-4">
+                    <input type="checkbox" data-bulk value={t.id} aria-label={`Select ${t.code}`} className="size-4 cursor-pointer rounded accent-brand-purple align-middle" />
+                  </TableCell>
+                )}
+                <TableCell className={staff ? "" : "pl-4"}>
                   <Link href={`/requests/${t.code}`} className="font-medium text-primary hover:underline">
                     {t.code}
                   </Link>
@@ -215,6 +227,7 @@ export default async function RequestsPage({ searchParams }: PageProps<"/request
           </TableBody>
         </Table>
       </Card>
+      </BulkStatus>
 
       {result.pages > 1 && (
         <div className="mt-4 flex items-center justify-between text-sm">

@@ -22,7 +22,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (needsProfile(user)) redirect("/welcome");
   const badges = await navBadges(user);
   return (
-    <div className="flex h-screen bg-background md:gap-4 md:p-4">
+    // overflow-hidden + a positioned <main>: hidden form inputs (checkbox/select helpers are
+    // position:absolute) stay inside the scrolling panel instead of making the whole page scroll.
+    <div className="flex h-dvh overflow-hidden bg-background md:gap-4 md:p-4">
       <SidebarFrame role={user.role} badges={badges} initialColor={user.sidebarColor} logo={<Logo />} />
 
       <div className="flex h-full min-w-0 flex-1 flex-col overflow-hidden md:rounded-3xl md:bg-card md:shadow-[0_8px_30px_-12px_rgba(16,24,40,0.12)] md:ring-1 md:ring-black/[0.04]">
@@ -47,7 +49,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <SignOutButton />
           </div>
         </header>
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
+        <main className="relative flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
           <div className="page-enter mx-auto max-w-360">{children}</div>
         </main>
       </div>
