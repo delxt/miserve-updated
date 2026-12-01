@@ -183,3 +183,123 @@ export async function deleteRepair(_: ActionState, form: FormData): Promise<Acti
   if (row?.equipmentId) revalidatePath(`/equipment/${row.equipmentId}`);
   return { ok: "Repair record deleted." };
 }
+
+/**
+ * Next property number in a series: "PC-009" → "PC-010", "LAB1-PC9" → "LAB1-PC10".
+ * Without trailing digits, "-02", "-03"… is added.
+ */
+function nextPropertyNo(base: string, step: number): string {
+  if (step === 0) return base;
+  const m = base.match(/^(.*?)(\d+)$/);
+  if (!m) return `${base}-${String(step + 1).padStart(2, "0")}`;
+  const n = String(Number(m[2]) + step).padStart(m[2].length, "0");
+  return `${m[1]}${n}`;
+}
+
+/**
+ * Quick add from the inventory page: one item, or several identical ones at once
+ * (e.g. 20 lab desktops) with numbered property numbers.
+ */
+export async function quickAddEquipment(_: ActionState, form: FormData): Promise<ActionState> {
+  const user = await requireUser([...STAFF]);
+  const name = str(form.get("name"), 200);
+  const type = str(form.get("type"), 100);
+  if (!name) return { error: "Type the item name." };
+  if (!type) return { error: "Choose the type." };
+  const qty = Math.min(Math.max(Number(form.get("quantity")) || 1, 1), 100);
+  const propertyNo = str(form.get("propertyNo"), 100);
+  const base = {
+    name,
+    type,
+    departmentId: Number(form.get("departmentId")) || null,
+    location: str(form.get("location"), 200),
+    status: "active" as const,
+    createdById: user.id,
+  };
+  const rows = [];
+  for (let i = 0; i < qty; i++) {
+    rows.push({ ...base, propertyNo: propertyNo ? nextPropertyNo(propertyNo, i) : null });
+  }
+  await db.insert(equipment).values(rows);
+  revalidatePath("/equipment");
+  return { ok: qty === 1 ? `${name} added.` : `${qty} × ${name} added.` };
+}
+
+export type ImportRow = {
+  name: string;
+  type: string;
+  serialNo?: string;
+  model?: string;
+  propertyNo?: string;
+  office?: string;
+  location?: string;
+  holder?: string;
+  purchaseDate?: string;
+  purchaseCost?: string;
+  fundCluster?: string;
+  status?: string;
+  notes?: string;
+};
+
+/** Bulk add from rows pasted from Excel / Google Sheets (checked again here). */
+export async function importEquipment(rows: ImportRow[]): Promise<ActionState & { added?: number; skipped?: string[] }> {
+  const user = await requireUser([...STAFF]);
+  if (!Array.isArray(rows) || rows.length === 0) return { error: "Nothing to import." };
+  if (rows.length > 1000) return { error: "Import up to 1,000 rows at a time." };
+  const offices = await db.select({ id: schema.departments.id, name: schema.departments.name, code: schema.departments.code }).from(schema.departments);
+  const officeId = (v?: string) => {
+    const k = (v ?? "").trim().toLowerCase();
+    if (!k) return null;
+    return offices.find((o) => o.name.toLowerCase() === k || (o.code ?? "").toLowerCase() === k)?.id ?? null;
+  };
+  const STATUS: Record<string, (typeof EQUIPMENT_STATUS)[number]> = {
+    active: "active",
+    serviceable: "active",
+    inactive: "inactive",
+    unserviceable: "inactive",
+    "in repair": "in_repair",
+    in_repair: "in_repair",
+    "under repair": "in_repair",
+    retired: "retired",
+    disposed: "retired",
+  };
+  const skipped: string[] = [];
+  const values = [];
+  for (const [i, r] of rows.entries()) {
+    const name = String(r.name ?? "").trim().slice(0, 200);
+    const type = String(r.type ?? "").trim().slice(0, 100) || "Other";
+    if (!name) {
+      skipped.push(`Row ${i + 1}: no name`);
+      continue;
+    }
+    const cost = moneyOrNull(r.purchaseCost ?? "");
+    const date = String(r.purchaseDate ?? "").trim();
+    const isoDate = /^\d{4}-\d{2}-\d{2}$/.test(date)
+      ? date
+      : /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(date)
+        ? (() => {
+            const [m, d, y] = date.split("/");
+            return `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`;
+          })()
+        : null;
+    values.push({
+      name,
+      type,
+      serialNo: r.serialNo?.trim().slice(0, 200) || null,
+      model: r.model?.trim().slice(0, 200) || null,
+      propertyNo: r.propertyNo?.trim().slice(0, 100) || null,
+      departmentId: officeId(r.office),
+      location: r.location?.trim().slice(0, 200) || null,
+      holderName: r.holder?.trim().slice(0, 200) || null,
+      purchaseDate: isoDate,
+      purchaseCost: cost === "invalid" ? null : cost,
+      fundCluster: r.fundCluster?.trim().slice(0, 100) || null,
+      status: STATUS[(r.status ?? "").trim().toLowerCase()] ?? "active",
+      notes: r.notes?.trim().slice(0, 3000) || null,
+      createdById: user.id,
+    });
+  }
+  if (values.length) await db.insert(equipment).values(values);
+  revalidatePath("/equipment");
+  return { ok: `${values.length} item${values.length === 1 ? "" : "s"} added.`, added: values.length, skipped };
+}

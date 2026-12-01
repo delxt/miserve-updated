@@ -62,7 +62,7 @@ const SECTIONS: { title?: string; roles?: Role[]; items: Item[] }[] = [
         match: (p, s) => p === "/requests" && ["all", "assigned", "unassigned"].includes(s.get("scope") ?? ""),
       },
       { href: "/messages", label: "Messages", icon: MessagesSquareIcon, badge: "messages" },
-      { href: "/equipment", label: "Equipment", icon: MonitorSmartphoneIcon },
+      { href: "/equipment", label: "Inventory", icon: MonitorSmartphoneIcon },
       { href: "/maintenance", label: "Maintenance schedule", icon: CalendarCheckIcon },
       { href: "/checklists", label: "ICT checklists", icon: ClipboardCheckIcon },
       { href: "/reports", label: "Reports", icon: BarChart3Icon },

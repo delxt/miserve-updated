@@ -13,7 +13,7 @@ import { EquipmentStatusBadge, RepairStatusBadge } from "@/components/tool-badge
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
-export const metadata: Metadata = { title: "Equipment" };
+export const metadata: Metadata = { title: "Inventory item" };
 
 export default async function EquipmentDetailPage({ params }: PageProps<"/equipment/[id]">) {
   const user = await requireUser(["technician", "admin"]);
@@ -80,6 +80,7 @@ export default async function EquipmentDetailPage({ params }: PageProps<"/equipm
                 <TagIcon aria-hidden /> Print sticker
               </Link>
             </Button>
+            <EquipmentDialog item={item} departments={offices} people={people} copy />
             <EquipmentDialog item={item} departments={offices} people={people} />
             {user.role === "admin" && <DeleteEquipmentButton id={item.id} name={item.name} />}
           </div>

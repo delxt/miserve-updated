@@ -1,6 +1,6 @@
 "use client";
 
-import { PencilIcon, PlusIcon, Trash2Icon, WrenchIcon } from "lucide-react";
+import { CopyIcon, PencilIcon, PlusIcon, Trash2Icon, WrenchIcon } from "lucide-react";
 import { deleteEquipment, deleteRepair, saveEquipment, saveRepair } from "@/app/actions/equipment";
 import { Field, FormDialog, NativeSelect } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
@@ -53,38 +53,54 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
+/** Next number in a property-number series ("PC-009" → "PC-010"). */
+function nextInSeries(v: string | null) {
+  if (!v) return null;
+  const m = v.match(/^(.*?)(\d+)$/);
+  return m ? `${m[1]}${String(Number(m[2]) + 1).padStart(m[2].length, "0")}` : null;
+}
+
 export function EquipmentDialog({
-  item,
+  item: source,
   departments,
   people,
+  copy,
 }: {
   item?: EquipmentRow;
   departments: Opt[];
   people: Opt[];
+  /** "Add another like this": a new item pre-filled from `item` (new serial, next property no.). */
+  copy?: boolean;
 }) {
+  const item = source && copy ? { ...source, serialNo: null, propertyNo: nextInSeries(source.propertyNo), photoPath: null } : source;
+  const editing = !!item && !copy;
   const types = item && !EQUIPMENT_TYPES.includes(item.type) ? [...EQUIPMENT_TYPES, item.type] : EQUIPMENT_TYPES;
   return (
     <FormDialog
       wide
-      title={item ? `Edit ${item.name}` : "Add equipment"}
-      description="Fields marked optional can be filled in later."
-      submitLabel={item ? "Save changes" : "Add to inventory"}
+      title={editing ? `Edit ${item!.name}` : copy ? "Add another like this" : "Add an item"}
+      description={copy ? "Details are copied. Enter the new serial and property numbers." : "Fields marked optional can be filled in later."}
+      submitLabel={editing ? "Save changes" : "Add to inventory"}
       action={saveEquipment}
       trigger={
-        item ? (
+        editing ? (
           <Button variant="outline" size="sm">
             <PencilIcon aria-hidden /> Edit
           </Button>
+        ) : copy ? (
+          <Button variant="outline" size="sm">
+            <CopyIcon aria-hidden /> Add another like this
+          </Button>
         ) : (
-          <Button>
-            <PlusIcon aria-hidden /> Add equipment
+          <Button variant="outline">
+            <PlusIcon aria-hidden /> Add with all details
           </Button>
         )
       }
     >
-      {item && <input type="hidden" name="id" value={item.id} />}
-      <Section title="Equipment details">
-        <Field label="Equipment name" htmlFor="eq-name" className="sm:col-span-2">
+      {editing && <input type="hidden" name="id" value={item!.id} />}
+      <Section title="Item details">
+        <Field label="Item name" htmlFor="eq-name" className="sm:col-span-2">
           <Input id="eq-name" name="name" required maxLength={200} defaultValue={item?.name} placeholder="e.g. MSI Cyborg 15" />
         </Field>
         <Field label="Type" htmlFor="eq-type">
@@ -178,7 +194,7 @@ export function EquipmentDialog({
         </Field>
         <Field label="Photo" htmlFor="eq-photo" optional>
           <Input id="eq-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp,image/gif" />
-          {item?.photoPath && (
+          {editing && item?.photoPath && (
             <label className="flex items-center gap-2 text-sm text-muted-foreground">
               <Checkbox name="removePhoto" /> Remove the current photo
             </label>
