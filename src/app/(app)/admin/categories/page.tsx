@@ -16,6 +16,8 @@ export default async function CategoriesPage() {
       name: categories.name,
       extra: categories.description,
       active: categories.active,
+      priority: categories.priority,
+      charterClass: categories.charterClass,
       uses: count(tickets.id),
     })
     .from(categories)
@@ -24,7 +26,7 @@ export default async function CategoriesPage() {
     .orderBy(asc(categories.name));
   return (
     <>
-      <PageHeader title="Request categories" description="The request types on the form. To add a sub-type, name it like &quot;Network › Wi-Fi&quot;." />
+      <PageHeader title="Request categories" description="The request types on the form, with how urgent each one is and its Citizen's Charter class. The request form works out the urgency from the types a person ticks. To add a sub-type, name it like &quot;Network › Wi-Fi&quot;." />
       <LookupManager kind="category" rows={rows} extraLabel="Hint shown on the request form" noun="category" />
     </>
   );

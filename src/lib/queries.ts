@@ -147,6 +147,8 @@ export function activeCategories() {
       description: categories.description,
       parentId: categories.parentId,
       sortOrder: categories.sortOrder,
+      priority: categories.priority,
+      charterClass: categories.charterClass,
     })
     .from(categories)
     .where(eq(categories.active, true))

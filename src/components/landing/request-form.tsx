@@ -1,9 +1,10 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import type { TypeCategory } from "@/lib/request-types";
 import Link from "next/link";
-import { FileUpIcon, ShieldCheckIcon, XIcon } from "lucide-react";
+import { FileUpIcon, GaugeIcon, ShieldCheckIcon, XIcon } from "lucide-react";
+import { CHARTER_LABELS, charterTime, urgencyFor } from "@/lib/urgency";
 import { submitRequest } from "@/app/actions/tickets";
 import { FormError, SubmitButton, keepValuesOnSubmit } from "@/components/form-bits";
 import { FormSelect } from "@/components/native-select";
@@ -15,7 +16,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
 import { fmtBytes } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { PRIORITIES, PRIORITY_LABELS } from "@/lib/workflow";
+import { PRIORITIES, PRIORITY_LABELS, type Priority } from "@/lib/workflow";
 
 type Opt = { id: number; name: string };
 
@@ -40,6 +41,42 @@ function Step({ n, title, hint, children }: { n: number; title: string; hint: st
       </div>
       <div className="grid gap-4 sm:grid-cols-2">{children}</div>
     </fieldset>
+  );
+}
+
+const TONE: Record<Priority, string> = {
+  urgent: "border-red-200 bg-red-50 text-red-700",
+  high: "border-amber-200 bg-amber-50 text-amber-800",
+  normal: "border-brand-purple-300/40 bg-brand-purple-soft text-brand-purple",
+  low: "border-emerald-200 bg-emerald-50 text-emerald-700",
+};
+
+/** Live urgency and Citizen's Charter time for the ticked request types. */
+function UrgencyNote({ urgency }: { urgency: ReturnType<typeof urgencyFor> }) {
+  return (
+    <div aria-live="polite" className="sm:col-span-2">
+      {urgency ? (
+        <div
+          key={`${urgency.priority}-${urgency.charterClass}`}
+          className={cn("urgency-pop flex items-center gap-3 rounded-lg border px-4 py-3", TONE[urgency.priority])}
+        >
+          <GaugeIcon className="size-5 shrink-0" aria-hidden />
+          <div className="min-w-0">
+            <p className="text-sm font-bold">Urgency: {PRIORITY_LABELS[urgency.priority]}</p>
+            <p className="text-xs opacity-90">
+              {urgency.charterClass
+                ? `Citizen's Charter: ${CHARTER_LABELS[urgency.charterClass]} transaction — done ${charterTime(urgency.charterClass)}.`
+                : "MIS will check this request and tell you how long it takes."}
+            </p>
+          </div>
+        </div>
+      ) : (
+        <p className="flex items-center gap-2 rounded-lg border border-dashed border-border px-4 py-3 text-xs text-muted-foreground">
+          <GaugeIcon className="size-4 shrink-0" aria-hidden />
+          Tick a type of request above to see how urgent it is and how long it takes under the Citizen&apos;s Charter.
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -92,6 +129,11 @@ export function RequestForm({
   } | null;
 }) {
   const [state, action, pending] = useActionState(submitRequest, undefined);
+  const [types, setTypes] = useState<string[]>([]);
+  const urgency = useMemo(
+    () => urgencyFor(types, categories.map((c) => ({ name: c.name, priority: c.priority ?? "normal", charterClass: c.charterClass ?? null }))),
+    [types, categories],
+  );
   const [files, setFiles] = useState<File[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
   const errorRef = useRef<HTMLDivElement>(null);
@@ -234,8 +276,22 @@ export function RequestForm({
       </Step>
       )}
 
-      <Step n={2} title="Your concern" hint="Tell us what is wrong. The more detail, the faster we can fix it.">
-        <RequestTypePicker categories={categories} />
+      <Step n={2} title="Your concern" hint="Tick the type of request — we'll show how urgent it is right away.">
+        <RequestTypePicker categories={categories} onChange={setTypes} />
+        <UrgencyNote urgency={urgency} />
+        {onBehalf && (
+          <Field label="Urgency" htmlFor="priority" className="sm:col-span-2">
+            <FormSelect
+              id="priority"
+              name="priority"
+              defaultValue=""
+              options={[
+                { value: "", label: `Automatic${urgency ? ` (${PRIORITY_LABELS[urgency.priority]})` : ""}` },
+                ...PRIORITIES.map((p) => ({ value: p, label: PRIORITY_LABELS[p] })),
+              ]}
+            />
+          </Field>
+        )}
         <Field label="Subject" htmlFor="subject" className="sm:col-span-2">
           <Input id="subject" name="subject" required maxLength={150} placeholder="e.g. No internet in Faculty Room 2" />
         </Field>
@@ -246,18 +302,7 @@ export function RequestForm({
             rows={5}
             required
             maxLength={5000}
-            placeholder="What happened, since when, and what you have already tried. Include any error message."
-          />
-        </Field>
-        <Field label="Location (building / room)" htmlFor="location" optional>
-          <Input id="location" name="location" maxLength={150} placeholder="e.g. Admin Bldg, Registrar's Office" />
-        </Field>
-        <Field label="How urgent is it?" htmlFor="priority">
-          <FormSelect
-            id="priority"
-            name="priority"
-            defaultValue="normal"
-            options={PRIORITIES.map((p) => ({ value: p, label: PRIORITY_LABELS[p] }))}
+            placeholder="What happened, since when, and what you have already tried. Include any error message — and the room, if it isn't in your office."
           />
         </Field>
       </Step>

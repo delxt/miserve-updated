@@ -10,7 +10,14 @@ import { cn } from "@/lib/utils";
  * "Type of Request" laid out like the paper form F-ADF-MIS-001: tick every box that
  * applies. Ticking a sub-type (Network › Setup) ticks its main type too.
  */
-export function RequestTypePicker({ categories }: { categories: TypeCategory[] }) {
+export function RequestTypePicker({
+  categories,
+  onChange,
+}: {
+  categories: TypeCategory[];
+  /** Called with the ticked type names whenever they change. */
+  onChange?: (picked: string[]) => void;
+}) {
   const columns = useMemo(() => typeColumns(categories), [categories]);
   const parentOf = useMemo(() => {
     const byId = new Map(categories.map((c) => [c.id, c]));
@@ -21,19 +28,18 @@ export function RequestTypePicker({ categories }: { categories: TypeCategory[] }
   const [picked, setPicked] = useState<Set<string>>(new Set());
 
   function toggle(name: string, on: boolean) {
-    setPicked((prev) => {
-      const next = new Set(prev);
-      if (on) {
-        next.add(name);
-        const parent = parentOf.get(name);
-        if (parent) next.add(parent);
-      } else {
-        next.delete(name);
-        // Unticking a main type clears its sub-types.
-        for (const [child, parent] of parentOf) if (parent === name) next.delete(child);
-      }
-      return next;
-    });
+    const next = new Set(picked);
+    if (on) {
+      next.add(name);
+      const parent = parentOf.get(name);
+      if (parent) next.add(parent);
+    } else {
+      next.delete(name);
+      // Unticking a main type clears its sub-types.
+      for (const [child, parent] of parentOf) if (parent === name) next.delete(child);
+    }
+    setPicked(next);
+    onChange?.([...next]);
   }
 
   const box = (name: string, label: string, child: boolean) => {

@@ -7,6 +7,8 @@ import { z } from "zod";
 import { db, schema } from "@/db";
 import { hashPassword, requireUser } from "@/lib/auth";
 import type { ActionState } from "@/lib/action-state";
+import { CHARTER_CLASSES, type CharterClass } from "@/lib/urgency";
+import { PRIORITIES, type Priority } from "@/lib/workflow";
 
 const { users, departments, categories, sessions, passwordResetRequests } = schema;
 
@@ -93,6 +95,13 @@ const lookupSchema = z.object({
   name: z.string().trim().min(2, "Enter a name.").max(120),
   extra: z.string().trim().max(300).optional(),
   active: z.enum(["true", "false"]).optional(),
+  priority: z.enum(PRIORITIES).optional(),
+  charterClass: z.enum(CHARTER_CLASSES).optional(),
+});
+
+const urgencyValues = (v: { priority?: Priority; charterClass?: CharterClass }) => ({
+  ...(v.priority ? { priority: v.priority } : {}),
+  ...(v.charterClass ? { charterClass: v.charterClass } : {}),
 });
 
 export async function saveLookup(_: ActionState, form: FormData): Promise<ActionState> {
@@ -123,11 +132,11 @@ export async function saveLookup(_: ActionState, form: FormData): Promise<Action
     if (id)
       await db
         .update(categories)
-        .set({ name: v.name, description: v.extra || null, active })
+        .set({ name: v.name, description: v.extra || null, active, ...urgencyValues(v) })
         .where(eq(categories.id, id));
     else {
       // "Network › Wi-Fi" (or "Network > Wi-Fi") becomes a sub-type of Network; new types go last.
-      const [main, sub] = v.name.split(/s*(?:›|>)s*/, 2);
+      const [main, sub] = v.name.split(/\s*(?:›|>)\s*/, 2);
       const [parent] = sub
         ? await db
             .select({ id: categories.id })
@@ -143,6 +152,7 @@ export async function saveLookup(_: ActionState, form: FormData): Promise<Action
       await db.insert(categories).values({
         name: parent ? `${main} › ${sub}` : v.name,
         description: v.extra || null,
+        ...urgencyValues(v),
         parentId: parent?.id ?? null,
         sortOrder: (top ?? 0) + 1,
       });

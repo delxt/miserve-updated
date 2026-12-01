@@ -8,7 +8,14 @@
 export const OTHERS = "Others";
 export const SEP = " › ";
 
-export type TypeCategory = { id: number; name: string; parentId: number | null; sortOrder: number };
+export type TypeCategory = {
+  id: number;
+  name: string;
+  parentId: number | null;
+  sortOrder: number;
+  priority?: "low" | "normal" | "high" | "urgent";
+  charterClass?: string | null;
+};
 export type TypeItem = { id: number; name: string; label: string; child: boolean };
 
 export const leaf = (name: string) => name.split(SEP).pop()!.trim();

@@ -9,7 +9,7 @@ import { GoogleButton } from "@/components/google-button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Faq } from "@/components/landing/faq";
 import { Gallery } from "@/components/landing/gallery";
-import { AccountBand, CtaBanner, Hero, Steps } from "@/components/landing/home";
+import { CtaBanner, Hero } from "@/components/landing/home";
 import { LandingMotion } from "@/components/landing/motion";
 import { RequestForm } from "@/components/landing/request-form";
 import { SectionTitle, Services, Team } from "@/components/landing/sections";
@@ -35,14 +35,12 @@ export default async function Home() {
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <noscript>
-        <style>{`.hero-item{opacity:1!important;transform:none!important}`}</style>
+        <style>{`.hero-item,.hero-word{opacity:1!important;transform:none!important}`}</style>
       </noscript>
       <SiteHeader user={user ? { fullName: user.fullName, staff } : null} />
       <LandingMotion>
         <main>
           <Hero stats={stats} signedIn={!!user} domain={domain} />
-          <AccountBand signedIn={!!user} domain={domain} />
-          <Steps />
 
           <section id="request" className="bg-muted/70 py-20">
             <div className="mx-auto max-w-5xl px-4">

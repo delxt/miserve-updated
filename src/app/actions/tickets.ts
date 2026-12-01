@@ -11,6 +11,7 @@ import type { ActionState } from "@/lib/action-state";
 import { checkTrackingKey, clientIp, rateLimit, trackingKey, trackingUrl } from "@/lib/guest";
 import { PUBLIC_LIMITS, pickFiles, saveFile } from "@/lib/uploads";
 import { ACTIONS, OTHERS } from "@/lib/request-types";
+import { urgencyFor } from "@/lib/urgency";
 import {
   clearTicketNotices,
   emailNewRequest,
@@ -109,7 +110,8 @@ const requestSchema = z.object({
   subject: z.string().trim().min(4, "Write a short subject.").max(150),
   description: z.string().trim().min(10, "Describe the problem in a bit more detail.").max(5000),
   location: optional(150),
-  priority: z.enum(PRIORITIES).default("normal"),
+  // Only MIS staff filing for someone may set this; otherwise it comes from the request types.
+  priority: z.enum(PRIORITIES).optional(),
   consent: z.literal("on", { message: "Please agree to the data privacy notice." }),
 });
 
@@ -119,7 +121,7 @@ const requestSchema = z.object({
  */
 async function pickRequestTypes(raw: string[], specify: string | null) {
   const cats = await db
-    .select({ id: categories.id, name: categories.name, parentId: categories.parentId })
+    .select({ id: categories.id, name: categories.name, parentId: categories.parentId, priority: categories.priority, charterClass: categories.charterClass })
     .from(categories)
     .where(eq(categories.active, true));
   const byName = new Map(cats.map((c) => [c.name, c]));
@@ -131,7 +133,7 @@ async function pickRequestTypes(raw: string[], specify: string | null) {
   const othersCat = cats.find((c) => c.name === OTHERS && c.parentId == null);
   const categoryId = first ? (first.parentId ?? first.id) : (othersCat ?? cats.find((c) => c.parentId == null))?.id;
   if (!categoryId) return { error: "Request types are not set up yet. Please tell the MIS office." };
-  return { names, specify: others ? specify : null, categoryId };
+  return { names, specify: others ? specify : null, categoryId, priority: urgencyFor(names, cats)?.priority ?? "normal" };
 }
 
 /**
@@ -178,7 +180,7 @@ export async function submitRequest(_: ActionState, form: FormData): Promise<Act
     subject: form.get("subject") ?? "",
     description: form.get("description") ?? "",
     location: form.get("location") ?? undefined,
-    priority: form.get("priority") || "normal",
+    priority: form.get("priority") || undefined,
     consent: form.get("consent") ?? "",
   });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
@@ -213,7 +215,7 @@ export async function submitRequest(_: ActionState, form: FormData): Promise<Act
             subject: v.subject,
             description: v.description,
             location: v.location,
-            priority: v.priority,
+            priority: user && isStaff(user.role) && v.priority ? v.priority : picked.priority,
             createdAt: now,
             updatedAt: now,
           })

@@ -11,7 +11,9 @@ gsap.registerPlugin(ScrollTrigger, useGSAP);
  * GSAP motion for the landing page. Everything runs only when the visitor has not asked
  * for reduced motion; otherwise the page is fully visible and static.
  *
+ * - .hero-word               → headline words rise one by one (hidden by CSS until it runs)
  * - [data-hero] .hero-item  → short entrance (hidden by CSS until it runs)
+ * - [data-float]            → background shapes drift slowly
  * - [data-count]            → numbers count up once
  * - [data-seal]             → gentle float
  * - [data-reveal]           → fade-up when scrolled into view (once)
@@ -24,12 +26,22 @@ export function LandingMotion({ children }: { children: React.ReactNode }) {
     () => {
       const mm = gsap.matchMedia();
       mm.add("(prefers-reduced-motion: no-preference)", () => {
-        gsap.to("[data-hero] .hero-item, .hero-item", {
-          autoAlpha: 1,
-          y: 0,
-          duration: 0.55,
-          ease: "power3.out",
-          stagger: 0.07,
+        // Headline words rise one after another, then the rest of the hero follows.
+        const intro = gsap.timeline();
+        intro.to(".hero-word", { autoAlpha: 1, y: 0, rotate: 0, duration: 0.6, ease: "back.out(1.6)", stagger: 0.06 });
+        intro.to("[data-hero] .hero-item, .hero-item", { autoAlpha: 1, y: 0, duration: 0.55, ease: "power3.out", stagger: 0.07 }, "-=0.35");
+
+        // Soft background shapes drift slowly, each on its own path.
+        gsap.utils.toArray<HTMLElement>("[data-float]").forEach((el, i) => {
+          gsap.to(el, {
+            x: i % 2 ? -40 : 40,
+            y: i % 2 ? 30 : -30,
+            scale: 1.08,
+            duration: 7 + i * 2,
+            ease: "sine.inOut",
+            yoyo: true,
+            repeat: -1,
+          });
         });
 
         gsap.utils.toArray<HTMLElement>("[data-count]").forEach((el) => {

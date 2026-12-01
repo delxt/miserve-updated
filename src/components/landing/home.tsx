@@ -1,25 +1,8 @@
 import Link from "next/link";
-import {
-  ArrowRightIcon,
-  BellRingIcon,
-  CheckIcon,
-  ClipboardListIcon,
-  FileTextIcon,
-  HistoryIcon,
-  MailIcon,
-  MessagesSquareIcon,
-  PrinterIcon,
-  SearchIcon,
-  SendIcon,
-  ShieldCheckIcon,
-  StarIcon,
-  TicketIcon,
-  WrenchIcon,
-} from "lucide-react";
+import { ArrowRightIcon, CheckIcon, MailIcon, SearchIcon, TicketIcon } from "lucide-react";
 import { GoogleButton } from "@/components/google-button";
 
-// Landing layout: light hero with an accent second line, a row of feature cards,
-// tinted bands with dark icon tiles, numbered steps and a dark call-to-action banner.
+// Landing layout: a light hero (headline, track box, three steps) and a dark call-to-action banner.
 
 const CARD = "rounded-xl bg-card shadow-[0_8px_30px_-12px_rgba(16,24,40,0.12)] ring-1 ring-black/[0.04]";
 const BTN_GOLD =
@@ -29,22 +12,34 @@ const BTN_LIGHT =
 
 type Stats = { resolved: number; students: number; faculty: number; staff: number };
 
+/** Splits a line into words that GSAP raises one after another (.hero-word). */
+function words(text: string) {
+  return text.split(" ").map((w, i, all) => (
+    <span key={i} className="hero-word inline-block">
+      {w}
+      {i < all.length - 1 ? "\u00a0" : ""}
+    </span>
+  ));
+}
+
 export function Hero({ stats, signedIn, domain }: { stats: Stats; signedIn: boolean; domain: string }) {
   const people = stats.students + stats.faculty + stats.staff;
   return (
     <section className="relative overflow-hidden">
-      <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 pt-14 pb-12 sm:pt-20 lg:grid-cols-[1.2fr_1fr] lg:pt-24">
+      <span aria-hidden data-float className="pointer-events-none absolute -top-24 -left-24 size-72 rounded-full bg-brand-purple-soft blur-2xl" />
+      <span aria-hidden data-float className="pointer-events-none absolute top-1/3 -right-20 size-64 rounded-full bg-brand-gold-soft blur-2xl" />
+      <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-4 pt-14 pb-16 sm:pt-20 lg:grid-cols-[1.2fr_1fr] lg:pt-24">
         <div data-hero className="flex flex-col gap-6">
           <span className="hero-item inline-flex w-fit items-center gap-1.5 rounded-full bg-brand-purple-soft px-3 py-1 text-xs font-semibold text-brand-purple">
             BISU Candijay · Management Information System Office
           </span>
-          <h1 className="hero-item text-[2.4rem] leading-[1.08] font-extrabold tracking-tight text-foreground sm:text-5xl lg:text-[3.4rem]">
-            Something not working?{" "}
-            <span className="text-brand-purple-400">Tell us. We&apos;ll fix it.</span>
+          <h1 className="text-[2.4rem] leading-[1.08] font-extrabold tracking-tight text-foreground sm:text-5xl lg:text-[3.4rem]">
+            {words("Something not working?")}{" "}
+            <span className="text-brand-purple-400">{words("Tell us. We'll fix it.")}</span>
           </h1>
           <p className="hero-item max-w-xl text-base text-muted-foreground sm:text-lg">
-            Send an IT request to the MIS office in two minutes, then follow it from your phone until it&apos;s done.
-            For students, faculty and staff of BISU Candijay.
+            Send an IT request to the MIS office in two minutes, then follow it until it&apos;s done. For students,
+            faculty and staff of BISU Candijay.
           </p>
           <div className="hero-item flex flex-wrap items-center gap-3">
             <a href="#request" className={BTN_GOLD}>
@@ -58,15 +53,17 @@ export function Hero({ stats, signedIn, domain }: { stats: Stats; signedIn: bool
               <GoogleButton next="/#request" className="h-12 px-6 text-base" />
             )}
           </div>
-          <ul className="hero-item flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground">
-            {["No account needed", `Google sign-in for @${domain}`, "Ticket number right away", "RA 10173 compliant"].map(
-              (t) => (
-                <li key={t} className="flex items-center gap-1.5">
-                  <CheckIcon className="size-4 text-success" aria-hidden /> {t}
-                </li>
-              ),
-            )}
-          </ul>
+          <ol className="hero-item flex flex-wrap gap-2 text-sm">
+            {["Send your request", "MIS fixes it", "Rate the service"].map((t, i) => (
+              <li key={t} className="inline-flex items-center gap-2 rounded-full bg-card px-3 py-1.5 font-medium text-foreground ring-1 ring-black/[0.06]">
+                <span className="flex size-5 items-center justify-center rounded-full bg-brand-purple text-[11px] font-bold text-white">{i + 1}</span>
+                {t}
+              </li>
+            ))}
+          </ol>
+          <p className="hero-item flex items-center gap-1.5 text-xs text-muted-foreground">
+            <CheckIcon className="size-3.5 text-success" aria-hidden /> No account needed · Google sign-in for @{domain} · RA 10173
+          </p>
         </div>
 
         <div className="hero-item">
@@ -125,110 +122,6 @@ export function Hero({ stats, signedIn, domain }: { stats: Stats; signedIn: bool
         </div>
       </div>
 
-      <div className="mx-auto max-w-6xl px-4 pb-16">
-        <div data-stagger className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            { icon: SendIcon, title: "Send in minutes", text: "One short form. Tick the type of problem, add a photo, done." },
-            { icon: HistoryIcon, title: "Follow every step", text: "See when it's assigned, being worked on and fixed." },
-            { icon: MessagesSquareIcon, title: "Talk to the MIS team", text: "Reply, add details and send more photos on your ticket." },
-            { icon: PrinterIcon, title: "Printable form", text: "Your answers fill in the official Request Support Form." },
-          ].map((f) => (
-            <div key={f.title} className={`${CARD} p-5`}>
-              <span className="flex size-10 items-center justify-center rounded-lg bg-muted text-brand-purple">
-                <f.icon className="size-5" aria-hidden />
-              </span>
-              <h3 className="mt-4 text-base font-bold text-foreground">{f.title}</h3>
-              <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{f.text}</p>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-export function AccountBand({ signedIn, domain }: { signedIn: boolean; domain: string }) {
-  const items = [
-    { icon: ClipboardListIcon, title: "All your requests in one list", text: "Every ticket you've sent with your BISU email, old ones included." },
-    { icon: FileTextIcon, title: "Faster forms", text: "Your name and email are filled in for you each time." },
-    { icon: BellRingIcon, title: "Always up to date", text: "Open a request to see its status and the MIS team's replies." },
-    { icon: StarIcon, title: "Rate the service", text: "Confirm the fix and tell us how we did." },
-    { icon: ShieldCheckIcon, title: "Only BISU accounts", text: `Sign-in works only with @${domain} Google accounts.` },
-    { icon: WrenchIcon, title: "No password to remember", text: "Google handles the sign-in. Nothing new to set up." },
-  ];
-  return (
-    <section className="bg-muted/70 py-20">
-      <div className="mx-auto max-w-6xl px-4">
-        <div data-reveal className="max-w-2xl">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-midnight px-3 py-1 text-xs font-semibold text-white">
-            <ShieldCheckIcon className="size-3.5" aria-hidden /> BISU Google account
-          </span>
-          <h2 className="mt-4 text-3xl leading-tight font-extrabold text-foreground sm:text-4xl">
-            Sign in with your school account.{" "}
-            <span className="text-brand-purple-400">See every request in one place.</span>
-          </h2>
-          <p className="mt-3 text-muted-foreground">
-            You can still send a request without an account. Signing in with your @{domain} Google account just keeps
-            all of them together.
-          </p>
-          <div className="mt-6 flex flex-wrap gap-3">
-            {signedIn ? (
-              <Link href="/requests?scope=mine" className={BTN_GOLD}>
-                Open my requests <ArrowRightIcon className="size-4" aria-hidden />
-              </Link>
-            ) : (
-              <GoogleButton next="/requests?scope=mine" className="h-12 px-6 text-base" />
-            )}
-            <a href="#request" className="inline-flex h-12 items-center px-2 text-base font-semibold text-brand-purple hover:underline">
-              Send without an account
-            </a>
-          </div>
-        </div>
-        <div data-stagger className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {items.map((f) => (
-            <div key={f.title} className={`${CARD} flex gap-4 p-5`}>
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-brand-midnight text-white">
-                <f.icon className="size-5" aria-hidden />
-              </span>
-              <div>
-                <h3 className="text-base font-bold text-foreground">{f.title}</h3>
-                <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{f.text}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-export function Steps() {
-  const steps = [
-    { icon: SendIcon, title: "Send your request", text: "Fill in the form below. You get a ticket number and a private link right away." },
-    { icon: TicketIcon, title: "We take it from there", text: "An MIS technician picks it up. Follow each step with your ticket number." },
-    { icon: StarIcon, title: "Fixed — tell us how we did", text: "Confirm the fix, or reopen it if something is still wrong, then rate the service." },
-  ];
-  return (
-    <section className="py-20">
-      <div className="mx-auto max-w-6xl px-4">
-        <h2 data-reveal className="text-center text-3xl font-extrabold text-foreground sm:text-4xl">
-          Get help in three steps
-        </h2>
-        <ol data-stagger className="mt-12 grid gap-6 md:grid-cols-3">
-          {steps.map((s, i) => (
-            <li key={s.title} className={`${CARD} relative p-6 pt-8`}>
-              <span className="absolute -top-3.5 left-6 flex size-7 items-center justify-center rounded-full bg-brand-gold text-sm font-bold text-brand-midnight ring-4 ring-background">
-                {i + 1}
-              </span>
-              <span className="flex size-10 items-center justify-center rounded-lg bg-muted text-brand-purple">
-                <s.icon className="size-5" aria-hidden />
-              </span>
-              <h3 className="mt-4 text-base font-bold text-foreground">{s.title}</h3>
-              <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{s.text}</p>
-            </li>
-          ))}
-        </ol>
-      </div>
     </section>
   );
 }

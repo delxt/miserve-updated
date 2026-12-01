@@ -52,6 +52,10 @@ export const categories = pgTable("categories", {
   parentId: integer("parent_id"),
   sortOrder: integer("sort_order").notNull().default(0),
   active: boolean("active").notNull().default(true),
+  // How urgent a request of this type is, and its Citizen's Charter class
+  // (simple | complex | highly_technical). See src/lib/urgency.ts.
+  priority: ticketPriority("priority").notNull().default("normal"),
+  charterClass: text("charter_class").notNull().default("simple"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
