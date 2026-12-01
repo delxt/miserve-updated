@@ -1,14 +1,12 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { LogOutIcon } from "lucide-react";
 import { needsProfile, requireUser } from "@/lib/auth";
-import { logout } from "@/app/actions/auth";
 import { Logo } from "@/components/logo";
+import { SignOutButton } from "@/components/sign-out-button";
 import { MobileNav } from "@/components/app-nav";
 import { SidebarFrame } from "@/components/sidebar-frame";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
 import { initials } from "@/lib/format";
 import { navBadges } from "@/lib/nav-badges";
 import { isStaff } from "@/lib/workflow";
@@ -46,11 +44,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                 {initials(user.fullName)}
               </AvatarFallback>
             </Avatar>
-            <form action={logout}>
-              <Button variant="ghost" size="icon" aria-label="Sign out" title="Sign out">
-                <LogOutIcon aria-hidden />
-              </Button>
-            </form>
+            <SignOutButton />
           </div>
         </header>
         <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">

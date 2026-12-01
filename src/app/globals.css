@@ -300,7 +300,8 @@
 }
 
 /* Public site colors, set by an admin under Admin → Landing page (see landing-theme.ts).
-   Unlayered so they win over the utility classes they replace. */
+   Unlayered so they win over the utility classes they replace. Defaults below are used
+   when no color is picked. */
 .lp-theme {
   --lp-nav-bg: color-mix(in srgb, var(--card) 90%, transparent);
   --lp-nav-fg: var(--foreground);
