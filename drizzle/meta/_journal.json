@@ -78,6 +78,13 @@
       "when": 1796149591747,
       "tag": "0010_sidebar_color",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796150557602,
+      "tag": "0011_maintenance_visits",
+      "breakpoints": true
     }
   ]
 }

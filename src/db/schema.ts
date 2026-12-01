@@ -328,6 +328,11 @@ export const maintenanceGrid = pgTable(
     month: integer("month").notNull(),
     status: gridStatus("status").notNull().default("planned"),
     createdById: uuid("created_by_id").references(() => users.id),
+    // Visit results: ICT units in the office and how many were maintained on this visit.
+    totalUnits: integer("total_units"),
+    maintainedUnits: integer("maintained_units"),
+    visitedOn: date("visited_on"),
+    notes: text("notes"),
     updatedAt: ts("updated_at").notNull().defaultNow(),
   },
   (t) => [uniqueIndex("maintenance_grid_cell_idx").on(t.departmentId, t.year, t.month)],
