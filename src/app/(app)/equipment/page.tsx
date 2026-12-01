@@ -4,26 +4,31 @@ import { asc, count, desc, eq, sql } from "drizzle-orm";
 import {
   BoxesIcon,
   CheckCircle2Icon,
+  ChevronRightIcon,
   ClipboardListIcon,
   DownloadIcon,
   HistoryIcon,
+  LaptopIcon,
+  MonitorIcon,
+  MouseIcon,
   PackageIcon,
-  SearchIcon,
+  PrinterIcon,
+  RouterIcon,
+  ServerIcon,
   UserRoundIcon,
   WrenchIcon,
+  type LucideIcon,
 } from "lucide-react";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { PageHeader } from "@/components/page-header";
 import { EquipmentDialog } from "@/components/equipment-forms";
-import { NativeSelect } from "@/components/form-dialog";
+import { InventoryFilters } from "@/components/inventory-filters";
 import { PasteImport, QuickAdd } from "@/components/inventory-tools";
 import { EquipmentStatusBadge } from "@/components/tool-badges";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { EQUIPMENT_STATUS, EQUIPMENT_STATUS_LABELS, fmtPeso } from "@/lib/mis-tools";
+import { fmtPeso } from "@/lib/mis-tools";
 import { equipmentFilter, officeOptions, peopleOptions } from "@/lib/tool-queries";
 import { cn } from "@/lib/utils";
 
@@ -66,37 +71,33 @@ export default async function InventoryPage({ searchParams }: PageProps<"/equipm
       .where(eq(schema.inventorySubmissionItems.status, "pending")),
   ]);
   const exportQs = new URLSearchParams({ q, type, status, office: office ? String(office) : "" }).toString();
-  const link = (t: string) => {
+  const link = (over: { type?: string; status?: string }) => {
     const p = new URLSearchParams();
+    const t = over.type ?? type;
+    const s = over.status ?? status;
     if (q) p.set("q", q);
     if (t) p.set("type", t);
-    if (status) p.set("status", status);
+    if (s) p.set("status", s);
     if (office) p.set("office", String(office));
-    const s = p.toString();
-    return `/equipment${s ? `?${s}` : ""}`;
+    const str = p.toString();
+    return `/equipment${str ? `?${str}` : ""}`;
   };
   const filtered = !!(q || type || status || office);
+  const tiles = [
+    { icon: BoxesIcon, label: "All items", value: stats.total, sub: stats.value ? `${fmtPeso(stats.value)} total` : "in the inventory", href: link({ status: "" }), on: !status },
+    { icon: CheckCircle2Icon, label: "Working", value: stats.active, sub: "active", href: link({ status: "active" }), on: status === "active" },
+    { icon: WrenchIcon, label: "In repair", value: stats.repair, sub: "being fixed", href: link({ status: "in_repair" }), on: status === "in_repair" },
+    { icon: UserRoundIcon, label: "With a holder", value: stats.held, sub: "M.R. to a person", href: null, on: false },
+  ];
 
   return (
     <>
-      <PageHeader title="Inventory" description="Every ICT item the MIS office tracks: where it is, who holds it, and its repairs.">
+      <PageHeader title="Inventory" description="Every ICT item the MIS office tracks: where it is and who holds it.">
         <Button variant="outline" asChild>
           <Link href="/equipment/forms">
             <ClipboardListIcon aria-hidden /> Office forms
-            {toReview.n > 0 && (
-              <span className="rounded-full bg-brand-gold px-1.5 text-xs font-bold text-brand-midnight">{toReview.n} new</span>
-            )}
+            {toReview.n > 0 && <span className="rounded-full bg-brand-gold px-1.5 text-xs font-bold text-brand-midnight">{toReview.n}</span>}
           </Link>
-        </Button>
-        <Button variant="outline" asChild>
-          <Link href="/equipment/repairs">
-            <HistoryIcon aria-hidden /> Repair history
-          </Link>
-        </Button>
-        <Button variant="outline" asChild>
-          <a href={`/api/equipment/export?${exportQs}`}>
-            <DownloadIcon aria-hidden /> Export
-          </a>
         </Button>
         <PasteImport offices={offices} />
         <EquipmentDialog departments={offices} people={people} />
@@ -117,139 +118,179 @@ export default async function InventoryPage({ searchParams }: PageProps<"/equipm
         </Link>
       )}
 
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {[
-          { icon: BoxesIcon, label: "Items", value: String(stats.total), sub: stats.value ? `${fmtPeso(stats.value)} total cost` : "in the inventory" },
-          { icon: CheckCircle2Icon, label: "Serviceable", value: String(stats.active), sub: "active items" },
-          { icon: WrenchIcon, label: "In repair", value: String(stats.repair), sub: "being fixed" },
-          { icon: UserRoundIcon, label: "Borrowed", value: String(stats.held), sub: "with a holder (M.R.)" },
-        ].map((c) => (
-          <div key={c.label} className="flex items-center justify-between gap-3 rounded-xl bg-card p-4 shadow-[0_8px_30px_-12px_rgba(16,24,40,0.12)] ring-1 ring-black/[0.04]">
-            <div className="min-w-0">
-              <p className="text-sm text-muted-foreground">{c.label}</p>
-              <p className="text-2xl font-bold">{c.value}</p>
-              <p className="truncate text-xs text-muted-foreground">{c.sub}</p>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {tiles.map((c) => {
+          const body = (
+            <>
+              <span
+                className={cn(
+                  "flex size-10 shrink-0 items-center justify-center rounded-lg",
+                  c.on ? "bg-brand-purple text-white" : "bg-brand-purple-soft text-brand-purple",
+                )}
+              >
+                <c.icon className="size-5" aria-hidden />
+              </span>
+              <div className="min-w-0">
+                <p className="text-2xl leading-tight font-bold">{c.value}</p>
+                <p className="truncate text-xs font-semibold">{c.label}</p>
+                <p className="hidden truncate text-xs text-muted-foreground sm:block">{c.sub}</p>
+              </div>
+            </>
+          );
+          const cls = cn(
+            "flex items-center gap-3 rounded-xl bg-card p-3 shadow-[0_8px_30px_-12px_rgba(16,24,40,0.12)] ring-1 ring-black/[0.04] sm:p-4",
+            c.on && "ring-2 ring-brand-purple",
+          );
+          return c.href ? (
+            <Link key={c.label} href={c.href} aria-current={c.on ? "true" : undefined} className={cn(cls, "transition-shadow hover:ring-brand-purple-300")}>
+              {body}
+            </Link>
+          ) : (
+            <div key={c.label} className={cls}>
+              {body}
             </div>
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-brand-purple-soft text-brand-purple">
-              <c.icon className="size-5" aria-hidden />
-            </span>
-          </div>
-        ))}
+          );
+        })}
       </div>
+      <p className="mt-2 mb-4 text-right text-xs">
+        <Link href="/equipment/repairs" className="inline-flex items-center gap-1 font-semibold text-primary hover:underline">
+          <HistoryIcon className="size-3.5" aria-hidden /> Repair history
+        </Link>
+      </p>
 
-      <Card className="mb-4 border-2 border-dashed border-brand-gold/60 py-4 shadow-none">
+      <Card className="mb-4 py-4">
         <CardContent className="px-4">
           <QuickAdd offices={offices} />
         </CardContent>
       </Card>
 
-      <Card className="mb-4 py-4">
-        <CardContent className="flex flex-col gap-3 px-4">
-          <form className="flex flex-col gap-2 md:flex-row md:items-center" action="/equipment">
-            {type && <input type="hidden" name="type" value={type} />}
-            <div className="relative min-w-0 flex-1 md:min-w-64">
-              <SearchIcon className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-              <Input name="q" defaultValue={q} placeholder="Search name, serial, property no. or holder" className="pl-9" />
-            </div>
-            <NativeSelect name="status" defaultValue={status} aria-label="Status" className="md:w-36">
-              <option value="">Any status</option>
-              {EQUIPMENT_STATUS.map((s) => (
-                <option key={s} value={s}>
-                  {EQUIPMENT_STATUS_LABELS[s]}
-                </option>
-              ))}
-            </NativeSelect>
-            <NativeSelect name="office" defaultValue={office || ""} aria-label="Office" className="md:w-56">
-              <option value="">Any office</option>
-              {offices.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.name}
-                </option>
-              ))}
-            </NativeSelect>
-            <Button type="submit" variant="secondary">
-              Search
-            </Button>
-          </form>
+      <Card className="gap-0 overflow-hidden py-0">
+        <div className="flex flex-col gap-3 border-b border-border p-4">
+          <InventoryFilters q={q} type={type} status={status} office={office} offices={offices} />
           {types.length > 0 && (
-            <nav aria-label="Filter by type" className="flex flex-wrap gap-2">
+            <nav aria-label="Filter by type" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
               {[{ type: "", n: stats.total }, ...types].map((t) => {
                 const on = (t.type || "") === type;
+                const Icon = TYPE_ICON[t.type] ?? PackageIcon;
                 return (
                   <Link
                     key={t.type || "all"}
-                    href={link(t.type)}
+                    href={link({ type: t.type })}
                     aria-current={on ? "true" : undefined}
                     className={cn(
-                      "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-medium transition-colors",
+                      "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-medium transition-colors",
                       on
                         ? "border-brand-purple bg-brand-purple-soft text-brand-purple"
                         : "border-border text-muted-foreground hover:border-brand-purple-300 hover:text-foreground",
                     )}
                   >
-                    {t.type || "All"}
+                    {t.type && <Icon className="size-3.5" aria-hidden />}
+                    {t.type || "All types"}
                     <span className={cn("rounded-full px-1.5 text-xs", on ? "bg-brand-purple text-white" : "bg-muted")}>{t.n}</span>
                   </Link>
                 );
               })}
             </nav>
           )}
-        </CardContent>
-      </Card>
+          <div className="flex items-center justify-between gap-3 text-sm">
+            <p className="text-muted-foreground">
+              {filtered ? "Found" : "Showing"} <strong className="text-foreground">{rows.length}</strong> item{rows.length === 1 ? "" : "s"}
+              {rows.length === 500 ? " (newest 500)" : ""}
+            </p>
+            <a href={`/api/equipment/export?${exportQs}`} className="inline-flex items-center gap-1.5 font-semibold text-primary hover:underline">
+              <DownloadIcon className="size-4" aria-hidden /> Export{filtered ? " these" : ""}
+            </a>
+          </div>
+        </div>
 
-      <Card className="overflow-hidden py-0">
-        <Table>
-          <TableHeader>
-            <TableRow className="bg-muted/50 hover:bg-muted/50">
-              <TableHead className="pl-4">Item</TableHead>
-              <TableHead className="hidden md:table-cell">Office</TableHead>
-              <TableHead className="hidden lg:table-cell">Holder</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="hidden xl:table-cell">Location</TableHead>
-              <TableHead className="hidden pr-4 text-right sm:table-cell">Cost</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={6} className="py-14 text-center text-muted-foreground">
-                  <PackageIcon className="mx-auto mb-2 size-8 opacity-50" aria-hidden />
-                  {filtered ? (
-                    <>
-                      No items match.{" "}
-                      <Link href="/equipment" className="font-semibold text-brand-purple hover:underline">
-                        Show all
-                      </Link>
-                    </>
-                  ) : (
-                    "Nothing here yet. Use Quick add above, or paste a list from Excel."
-                  )}
-                </TableCell>
-              </TableRow>
+        {rows.length === 0 ? (
+          <div className="flex flex-col items-center gap-2 px-6 py-14 text-center text-sm text-muted-foreground">
+            <span className="flex size-12 items-center justify-center rounded-full bg-muted">
+              <PackageIcon className="size-6" aria-hidden />
+            </span>
+            {filtered ? (
+              <>
+                <p className="font-semibold text-foreground">No items match.</p>
+                <Link href="/equipment" className="font-semibold text-brand-purple hover:underline">
+                  Clear the filters
+                </Link>
+              </>
+            ) : (
+              <>
+                <p className="font-semibold text-foreground">Nothing here yet.</p>
+                <p>Type a name in Quick add above, paste a list from Excel, or send office forms.</p>
+              </>
             )}
-            {rows.map(({ item, office: officeName }) => (
-              <TableRow key={item.id}>
-                <TableCell className="pl-4">
-                  <Link href={`/equipment/${item.id}`} className="font-medium text-primary hover:underline">
-                    {item.name}
-                  </Link>
-                  <span className="block text-xs text-muted-foreground">
-                    {[item.type, item.propertyNo, item.serialNo].filter(Boolean).join(" · ")}
-                  </span>
-                </TableCell>
-                <TableCell className="hidden md:table-cell">{officeName ?? "—"}</TableCell>
-                <TableCell className="hidden lg:table-cell">{item.holderName || <span className="text-muted-foreground">In storage</span>}</TableCell>
-                <TableCell>
-                  <EquipmentStatusBadge status={item.status} />
-                </TableCell>
-                <TableCell className="hidden xl:table-cell">{item.location || officeName || "—"}</TableCell>
-                <TableCell className="hidden pr-4 text-right sm:table-cell">{fmtPeso(item.purchaseCost)}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+          </div>
+        ) : (
+          <ul className="divide-y divide-border">
+            {rows.map(({ item, office: officeName }) => {
+              const Icon = TYPE_ICON[item.type] ?? PackageIcon;
+              const where = item.location || officeName;
+              return (
+                <li key={item.id} className="relative flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/40">
+                  {item.photoPath ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={`/media/${item.photoPath}`} alt="" loading="lazy" className="size-12 shrink-0 rounded-lg bg-muted object-cover" />
+                  ) : (
+                    <span className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-brand-purple-soft text-brand-purple">
+                      <Icon className="size-5" aria-hidden />
+                    </span>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <Link href={`/equipment/${item.id}`} className="truncate font-semibold text-foreground after:absolute after:inset-0 hover:text-primary">
+                        {item.name}
+                      </Link>
+                      {item.propertyNo && <span className="rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">{item.propertyNo}</span>}
+                    </div>
+                    <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                      {[item.type, where].filter(Boolean).join(" · ")}
+                      {item.holderName && <span className="lg:hidden"> · with {item.holderName}</span>}
+                    </p>
+                  </div>
+                  <div className="hidden w-48 shrink-0 items-center gap-2 lg:flex">
+                    {item.holderName ? (
+                      <>
+                        <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-gold-soft text-[11px] font-bold text-brand-midnight">
+                          {initials(item.holderName)}
+                        </span>
+                        <span className="truncate text-sm">{item.holderName}</span>
+                      </>
+                    ) : (
+                      <span className="text-sm text-muted-foreground">No holder</span>
+                    )}
+                  </div>
+                  <div className="hidden w-28 shrink-0 text-right text-sm text-muted-foreground xl:block">{item.purchaseCost ? fmtPeso(item.purchaseCost) : ""}</div>
+                  <div className="shrink-0">
+                    <EquipmentStatusBadge status={item.status} />
+                  </div>
+                  <ChevronRightIcon className="hidden size-4 shrink-0 text-muted-foreground sm:block" aria-hidden />
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </Card>
-      {rows.length === 500 && <p className="mt-3 text-sm text-muted-foreground">Showing the newest 500 items. Search to find others.</p>}
     </>
   );
+}
+
+const TYPE_ICON: Record<string, LucideIcon> = {
+  Laptop: LaptopIcon,
+  Desktop: MonitorIcon,
+  Printer: PrinterIcon,
+  Server: ServerIcon,
+  "Network Device": RouterIcon,
+  Peripheral: MouseIcon,
+};
+
+function initials(name: string) {
+  return name
+    .replace(/^(dr|prof|engr|mr|ms|mrs|atty)\.?\s+/i, "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join("");
 }

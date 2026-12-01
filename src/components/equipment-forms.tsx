@@ -92,8 +92,8 @@ export function EquipmentDialog({
             <CopyIcon aria-hidden /> Add another like this
           </Button>
         ) : (
-          <Button variant="outline">
-            <PlusIcon aria-hidden /> Add with all details
+          <Button>
+            <PlusIcon aria-hidden /> Add item
           </Button>
         )
       }

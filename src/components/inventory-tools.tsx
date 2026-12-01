@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ClipboardPasteIcon, DownloadIcon, PlusIcon, ZapIcon } from "lucide-react";
+import { ChevronDownIcon, ClipboardPasteIcon, DownloadIcon, PlusIcon, ZapIcon } from "lucide-react";
 import { toast } from "sonner";
 import { importEquipment, quickAddEquipment, type ImportRow } from "@/app/actions/equipment";
 import { SubmitButton, keepValuesOnSubmit } from "@/components/form-bits";
@@ -39,6 +39,7 @@ export function QuickAdd({ offices }: { offices: Office[] }) {
   const [location, setLocation] = useState("");
   const [qty, setQty] = useState("1");
   const [prop, setProp] = useState("");
+  const [more, setMore] = useState(false);
   const [state, action, pending] = useActionState(quickAddEquipment, undefined);
   const last = useRef(state);
 
@@ -85,80 +86,106 @@ export function QuickAdd({ offices }: { offices: Office[] }) {
     return `${prop} … ${last}`;
   }, [prop, n]);
 
+  const officeName = offices.find((o) => String(o.id) === office)?.name;
+  const summary = [type, officeName ?? "no office", location || null, prop ? (series ?? prop) : officeName ? "property no. auto" : null].filter(Boolean);
+
   return (
-    <form ref={formRef} onSubmit={keepValuesOnSubmit(action)} className="flex flex-col gap-3">
-      <div className="flex items-center gap-2">
-        <span className="flex size-8 items-center justify-center rounded-lg bg-brand-gold-soft text-brand-midnight">
-          <ZapIcon className="size-4" aria-hidden />
-        </span>
-        <div>
-          <p className="text-sm font-semibold">Quick add</p>
-          <p className="text-xs text-muted-foreground">Type the name and press Enter. Type and office stay for the next one.</p>
-        </div>
-      </div>
-      <div className="grid gap-2 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1fr)_88px_auto]">
-        <div className="flex flex-col gap-1">
-          <Label htmlFor="qa-name" className="text-xs text-muted-foreground">
-            Item name
-          </Label>
-          <Input id="qa-name" ref={nameRef} name="name" required maxLength={200} placeholder="e.g. Acer Veriton desktop" autoComplete="off" />
-        </div>
-        <div className="flex flex-col gap-1">
-          <Label htmlFor="qa-type" className="text-xs text-muted-foreground">
-            Type
-          </Label>
-          <NativeSelect id="qa-type" name="type" value={type} onChange={(e) => setType(e.target.value)}>
-            {EQUIPMENT_TYPES.map((t) => (
-              <option key={t}>{t}</option>
-            ))}
-          </NativeSelect>
-        </div>
-        <div className="flex flex-col gap-1">
-          <Label htmlFor="qa-office" className="text-xs text-muted-foreground">
-            Office
-          </Label>
-          <NativeSelect id="qa-office" name="departmentId" value={office} onChange={(e) => setOffice(e.target.value)}>
-            <option value="">— No office —</option>
-            {offices.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.name}
-              </option>
-            ))}
-          </NativeSelect>
-        </div>
-        <div className="flex flex-col gap-1">
-          <Label htmlFor="qa-prop" className="text-xs text-muted-foreground">
-            Property no.
-          </Label>
-          <Input id="qa-prop" name="propertyNo" maxLength={100} value={prop} onChange={(e) => setProp(e.target.value)} placeholder="Auto, e.g. MIS-001" autoComplete="off" />
-        </div>
-        <div className="flex flex-col gap-1">
-          <Label htmlFor="qa-qty" className="text-xs text-muted-foreground">
-            Qty
-          </Label>
-          <Input id="qa-qty" name="quantity" type="number" min={1} max={100} value={qty} onChange={(e) => setQty(e.target.value)} inputMode="numeric" />
-        </div>
-        <div className="flex items-end">
-          <SubmitButton pending={pending} pendingText="Adding…" variant="gold" className="w-full md:w-auto">
-            <PlusIcon aria-hidden /> Add{n > 1 ? ` ${n}` : ""}
-          </SubmitButton>
-        </div>
-      </div>
+    <form ref={formRef} onSubmit={keepValuesOnSubmit(action)} className="flex flex-col gap-2">
+      <input type="hidden" name="type" value={type} />
+      <input type="hidden" name="departmentId" value={office} />
+      <input type="hidden" name="propertyNo" value={prop} />
       <input type="hidden" name="location" value={location} />
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
-        <label className="flex items-center gap-2">
-          Location
-          <Input
-            value={location}
-            onChange={(e) => setLocation(e.target.value)}
-            maxLength={200}
-            placeholder="e.g. Comp Lab 1"
-            className="h-8 w-44 text-xs"
-            aria-label="Location for new items"
-          />
-        </label>
-        {series && <span>Property numbers: {series}</span>}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="hidden size-11 shrink-0 items-center justify-center rounded-lg bg-brand-gold-soft text-brand-midnight sm:flex" aria-hidden>
+          <ZapIcon className="size-5" />
+        </span>
+        <Label htmlFor="qa-name" className="sr-only">
+          Item name
+        </Label>
+        <Input
+          id="qa-name"
+          ref={nameRef}
+          name="name"
+          required
+          maxLength={200}
+          placeholder="Quick add: type a name, press Enter"
+          autoComplete="off"
+          className="min-w-0 flex-1 basis-full sm:basis-0"
+        />
+        <Label htmlFor="qa-qty" className="sr-only">
+          Quantity
+        </Label>
+        <Input
+          id="qa-qty"
+          name="quantity"
+          type="number"
+          min={1}
+          max={100}
+          value={qty}
+          onChange={(e) => setQty(e.target.value)}
+          inputMode="numeric"
+          className="w-20"
+          title="How many"
+        />
+        <SubmitButton pending={pending} pendingText="Adding…" variant="gold" className="flex-1 sm:flex-none">
+          <PlusIcon aria-hidden /> Add{n > 1 ? ` ${n}` : ""}
+        </SubmitButton>
       </div>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground sm:pl-13">
+        <span>Adds as</span>
+        {summary.map((s, i) => (
+          <span key={i} className={cn("rounded-full px-2 py-0.5", s === "no office" ? "bg-amber-50 text-amber-700" : "bg-muted text-foreground")}>
+            {s}
+          </span>
+        ))}
+        <button
+          type="button"
+          onClick={() => setMore((m) => !m)}
+          aria-expanded={more}
+          className="inline-flex items-center gap-0.5 font-semibold text-primary hover:underline"
+        >
+          {more ? "Done" : "Change"} <ChevronDownIcon className={cn("size-3.5 transition-transform", more && "rotate-180")} aria-hidden />
+        </button>
+      </div>
+      {more && (
+        <div className="grid gap-2 rounded-lg bg-muted/50 p-3 sm:ml-13 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="qa-type" className="text-xs text-muted-foreground">
+              Type
+            </Label>
+            <NativeSelect id="qa-type" value={type} onChange={(e) => setType(e.target.value)}>
+              {EQUIPMENT_TYPES.map((t) => (
+                <option key={t}>{t}</option>
+              ))}
+            </NativeSelect>
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="qa-office" className="text-xs text-muted-foreground">
+              Office
+            </Label>
+            <NativeSelect id="qa-office" value={office} onChange={(e) => setOffice(e.target.value)}>
+              <option value="">— No office —</option>
+              {offices.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.name}
+                </option>
+              ))}
+            </NativeSelect>
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="qa-loc" className="text-xs text-muted-foreground">
+              Room / spot
+            </Label>
+            <Input id="qa-loc" value={location} onChange={(e) => setLocation(e.target.value)} maxLength={200} placeholder="e.g. Comp Lab 1" />
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="qa-prop" className="text-xs text-muted-foreground">
+              Property no.
+            </Label>
+            <Input id="qa-prop" maxLength={100} value={prop} onChange={(e) => setProp(e.target.value)} placeholder="Auto, e.g. MIS-001" autoComplete="off" />
+          </div>
+        </div>
+      )}
     </form>
   );
 }
