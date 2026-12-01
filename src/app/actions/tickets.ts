@@ -11,7 +11,8 @@ import type { ActionState } from "@/lib/action-state";
 import { checkTrackingKey, clientIp, rateLimit, trackingKey, trackingUrl } from "@/lib/guest";
 import { PUBLIC_LIMITS, pickFiles, saveFile } from "@/lib/uploads";
 import { ACTIONS, OTHERS } from "@/lib/request-types";
-import { markTicketNotificationsRead, notifyAssigned, notifyNewRequest } from "@/lib/notifications";
+import { emailNewRequest, markTicketNotificationsRead, notifyAssigned, notifyNewRequest } from "@/lib/notifications";
+import { after } from "next/server";
 import {
   PRIORITIES,
   STATUSES,
@@ -140,13 +141,32 @@ export async function submitRequest(_: ActionState, form: FormData): Promise<Act
     return { error: "Too many requests from this device. Please wait a few minutes and try again." };
   }
 
+  // A signed-in requester's details come from their profile, so the form doesn't ask again.
+  const [profile] =
+    user?.role === "requester"
+      ? await db
+          .select({
+            fullName: users.fullName,
+            phone: users.phone,
+            idNumber: users.idNumber,
+            requesterType: users.requesterType,
+            departmentId: users.departmentId,
+          })
+          .from(users)
+          .where(eq(users.id, user.id))
+          .limit(1)
+      : [];
+  const field = (k: string) => {
+    const v = form.get(k);
+    return typeof v === "string" && v.trim() !== "" ? v : undefined;
+  };
   const parsed = requestSchema.safeParse({
-    fullName: form.get("fullName") ?? "",
-    email: form.get("email") ?? "",
-    phone: form.get("phone") ?? undefined,
-    requesterType: form.get("requesterType") ?? "",
-    idNumber: form.get("idNumber") ?? undefined,
-    departmentId: form.get("departmentId") ?? "",
+    fullName: profile?.fullName ?? form.get("fullName") ?? "",
+    email: user?.role === "requester" ? user.email : (form.get("email") ?? ""),
+    phone: field("phone") ?? profile?.phone ?? undefined,
+    requesterType: profile?.requesterType ?? form.get("requesterType") ?? "",
+    idNumber: field("idNumber") ?? profile?.idNumber ?? undefined,
+    departmentId: profile?.departmentId ?? form.get("departmentId") ?? "",
     requestTypes: form.getAll("requestTypes").map(String),
     requestTypeSpecify: form.get("requestTypeSpecify") ?? undefined,
     subject: form.get("subject") ?? "",
@@ -212,6 +232,9 @@ export async function submitRequest(_: ActionState, form: FormData): Promise<Act
 
   await storeFiles(created.id, { userId: user?.id ?? null, name: user ? user.fullName : v.fullName }, files);
   await notifyNewRequest(created.id, v.fullName, user?.id);
+  // Email the MIS staff after the response is sent, so the requester doesn't wait on SMTP.
+  const ticketId = created.id;
+  after(() => emailNewRequest(ticketId, user?.id));
   revalidatePath("/requests");
   if (user) redirect(`/requests/${created.code}?created=1`);
   redirect(`${trackingUrl(created.code!, trackingKey(created))}&new=1`);

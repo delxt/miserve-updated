@@ -68,6 +68,7 @@ export type CurrentUser = {
   fullName: string;
   role: Role;
   departmentId: number | null;
+  requesterType: "student" | "faculty" | "staff" | null;
   /** An admin issued a temporary password; the user must choose a new one. */
   mustChangePassword: boolean;
 };
@@ -83,6 +84,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
       fullName: schema.users.fullName,
       role: schema.users.role,
       departmentId: schema.users.departmentId,
+      requesterType: schema.users.requesterType,
       active: schema.users.active,
       mustChangePassword: schema.users.mustChangePassword,
     })
@@ -98,6 +100,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     fullName: row.fullName,
     role: row.role,
     departmentId: row.departmentId,
+    requesterType: row.requesterType,
     mustChangePassword: row.mustChangePassword,
   };
 });
@@ -108,4 +111,12 @@ export async function requireUser(roles?: Role[]): Promise<CurrentUser> {
   if (!user) redirect("/login");
   if (roles && !roles.includes(user.role)) redirect("/dashboard");
   return user;
+}
+
+/**
+ * A requester (BISU Google account) must tell us once who they are — student, faculty
+ * or staff, and their office — so request forms never ask again.
+ */
+export function needsProfile(user: Pick<CurrentUser, "role" | "requesterType" | "departmentId">) {
+  return user.role === "requester" && (!user.requesterType || !user.departmentId);
 }

@@ -246,3 +246,20 @@ export async function reportSummary({ from, to }: ReportRange) {
   ]);
   return { byStatus, byCategory, byDepartment, byMonth, byTech, totals };
 }
+
+/** A requester's saved details, used to fill the request form for them. */
+export async function requesterFormProfile(userId: string) {
+  const [me] = await db
+    .select({
+      fullName: users.fullName,
+      email: users.email,
+      phone: users.phone,
+      idNumber: users.idNumber,
+      departmentId: users.departmentId,
+      requesterType: users.requesterType,
+    })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  return me ?? null;
+}

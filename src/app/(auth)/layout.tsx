@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ClipboardListIcon, ShieldCheckIcon, TimerIcon } from "lucide-react";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, needsProfile } from "@/lib/auth";
 import { Seal } from "@/components/landing/seal";
 
 const PILLS = [
@@ -13,9 +13,10 @@ const PILLS = [
 // Split-screen auth page (Qyubie): purple brand panel on the left (a short banner on
 // phones that the card overlaps), the sign-in card on the right.
 export default async function AuthLayout({ children }: { children: React.ReactNode }) {
-  // Signed-in users skip these pages, except someone who must replace a temporary password.
+  // Signed-in users skip these pages, except someone who must replace a temporary password
+  // or a new Google user who still has to fill in their details.
   const user = await getCurrentUser();
-  if (user && !user.mustChangePassword) redirect("/dashboard");
+  if (user && !user.mustChangePassword && !needsProfile(user)) redirect("/dashboard");
   return (
     <div className="grid min-h-svh grid-cols-1 content-start bg-muted/60 lg:grid-cols-[minmax(0,45fr)_minmax(0,55fr)] lg:content-stretch">
       <aside className="relative overflow-hidden rounded-b-[2rem] bg-linear-to-br from-brand-purple via-brand-purple-500 to-brand-purple-400 px-6 pt-7 pb-20 text-white sm:px-10 sm:pb-24 lg:flex lg:flex-col lg:rounded-none lg:px-12 lg:py-10">

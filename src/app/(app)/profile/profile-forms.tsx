@@ -12,7 +12,15 @@ export function ProfileForm({
   me,
   departments,
 }: {
-  me: { fullName: string; phone: string | null; idNumber: string | null; position: string | null; departmentId: string };
+  me: {
+    fullName: string;
+    phone: string | null;
+    idNumber: string | null;
+    position: string | null;
+    departmentId: string;
+    role: string;
+    requesterType: string | null;
+  };
   departments: { id: number; name: string }[];
 }) {
   const [state, action, pending] = useActionState(updateProfile, undefined);
@@ -24,10 +32,26 @@ export function ProfileForm({
           <Label htmlFor="fullName">Full name</Label>
           <Input id="fullName" name="fullName" defaultValue={me.fullName} required maxLength={120} />
         </div>
-        <div className="grid gap-2">
-          <Label htmlFor="position">Position</Label>
-          <Input id="position" name="position" defaultValue={me.position ?? ""} maxLength={120} placeholder="e.g. MIS Technician" />
-        </div>
+        {me.role === "requester" ? (
+          <div className="grid gap-2">
+            <Label htmlFor="requesterType">I am a</Label>
+            <FormSelect
+              id="requesterType"
+              name="requesterType"
+              defaultValue={me.requesterType ?? undefined}
+              options={[
+                { value: "student", label: "Student" },
+                { value: "faculty", label: "Faculty" },
+                { value: "staff", label: "Staff" },
+              ]}
+            />
+          </div>
+        ) : (
+          <div className="grid gap-2">
+            <Label htmlFor="position">Position</Label>
+            <Input id="position" name="position" defaultValue={me.position ?? ""} maxLength={120} placeholder="e.g. MIS Technician" />
+          </div>
+        )}
         <div className="grid gap-2">
           <Label htmlFor="idNumber">ID number</Label>
           <Input id="idNumber" name="idNumber" defaultValue={me.idNumber ?? ""} maxLength={40} />

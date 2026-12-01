@@ -25,6 +25,7 @@ export default async function ProfilePage() {
         idNumber: schema.users.idNumber,
         position: schema.users.position,
         role: schema.users.role,
+        requesterType: schema.users.requesterType,
         googleId: schema.users.googleId,
         createdAt: schema.users.createdAt,
         departmentId: schema.users.departmentId,
@@ -91,7 +92,11 @@ export default async function ProfilePage() {
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Edit your profile</CardTitle>
-            <CardDescription>Your name and position are printed on request forms you check.</CardDescription>
+            <CardDescription>
+              {me.role === "requester"
+                ? "Used on your requests, so forms are filled in for you."
+                : "Your name and position are printed on request forms you check."}
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <ProfileForm

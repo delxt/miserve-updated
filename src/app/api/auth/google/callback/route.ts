@@ -1,8 +1,8 @@
 import { cookies } from "next/headers";
 import { randomUUID, timingSafeEqual } from "node:crypto";
-import { and, eq, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, or, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { createSession } from "@/lib/auth";
+import { createSession, needsProfile } from "@/lib/auth";
 import { OAUTH_COOKIE, emailAllowed, fetchGoogleAccount, googleConfig, safeNext } from "@/lib/google-auth";
 import { isStaff } from "@/lib/workflow";
 
@@ -53,8 +53,34 @@ export async function GET(req: Request) {
       .returning();
   }
 
-  // Requests filed earlier with this (now verified) email become theirs.
+  // Requests filed earlier with this (now verified) email become theirs, and the details
+  // they typed on the latest one fill in any gaps in their profile.
   if (!isStaff(user.role)) {
+    if (needsProfile(user) || !user.phone || !user.idNumber) {
+      const [last] = await db
+        .select({
+          requesterType: tickets.requesterType,
+          departmentId: tickets.departmentId,
+          phone: tickets.requesterPhone,
+          idNumber: tickets.requesterIdNumber,
+        })
+        .from(tickets)
+        .where(sql`lower(${tickets.requesterEmail}) = ${account.email}`)
+        .orderBy(desc(tickets.createdAt))
+        .limit(1);
+      if (last) {
+        [user] = await db
+          .update(users)
+          .set({
+            requesterType: user.requesterType ?? last.requesterType,
+            departmentId: user.departmentId ?? last.departmentId,
+            phone: user.phone ?? last.phone,
+            idNumber: user.idNumber ?? last.idNumber,
+          })
+          .where(eq(users.id, user.id))
+          .returning();
+      }
+    }
     await db
       .update(tickets)
       .set({ requesterId: user.id })
@@ -63,6 +89,11 @@ export async function GET(req: Request) {
 
   await createSession(user.id);
   const next = safeNext(nextB64 ? Buffer.from(nextB64, "base64url").toString() : null);
-  const to = user.mustChangePassword ? "/change-password" : (next ?? (isStaff(user.role) ? "/dashboard" : "/requests?scope=mine"));
+  const home = isStaff(user.role) ? "/dashboard" : "/requests/new";
+  const to = user.mustChangePassword
+    ? "/change-password"
+    : needsProfile(user)
+      ? `/welcome?next=${encodeURIComponent(next ?? home)}`
+      : (next ?? home);
   return Response.redirect(new URL(to, base), 303);
 }

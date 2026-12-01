@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { ExternalLinkIcon, LogOutIcon } from "lucide-react";
-import { requireUser } from "@/lib/auth";
+import { needsProfile, requireUser } from "@/lib/auth";
 import { logout } from "@/app/actions/auth";
 import { Logo } from "@/components/logo";
 import { MobileNav, SidebarNav } from "@/components/app-nav";
@@ -20,6 +20,7 @@ const ROLE_LABEL = { requester: "Requester", technician: "MIS Technician", admin
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
   if (user.mustChangePassword) redirect("/change-password");
+  if (needsProfile(user)) redirect("/welcome");
   const badges = await navBadges(user);
   return (
     <div className="flex h-screen bg-background md:gap-4 md:p-4">

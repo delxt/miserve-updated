@@ -122,6 +122,53 @@ export function RequestForm({
         <input id="website" name="website" tabIndex={-1} autoComplete="off" />
       </div>
 
+      {me && me.requesterType && me.departmentId ? (
+        <Step n={1} title="Your details" hint="Taken from your profile, so you don't have to type them.">
+          <div className="flex flex-col gap-4 rounded-lg border border-border bg-muted/40 p-4 sm:col-span-2 sm:flex-row sm:items-center">
+            <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-brand-purple-soft text-base font-bold text-brand-purple">
+              {me.fullName
+                .split(/\s+/)
+                .slice(0, 2)
+                .map((w) => w[0])
+                .join("")
+                .toUpperCase()}
+            </span>
+            <dl className="grid min-w-0 flex-1 gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <dt className="sr-only">Name</dt>
+                <dd className="text-base font-semibold text-foreground">{me.fullName}</dd>
+              </div>
+              <div className="min-w-0">
+                <dt className="sr-only">Email</dt>
+                <dd className="truncate text-muted-foreground">{me.email}</dd>
+              </div>
+              <div className="min-w-0">
+                <dt className="sr-only">Role and office</dt>
+                <dd className="truncate text-muted-foreground">
+                  <span className="capitalize">{me.requesterType}</span> ·{" "}
+                  {departments.find((d) => d.id === me.departmentId)?.name ?? "—"}
+                </dd>
+              </div>
+              <div className="min-w-0">
+                <dt className="sr-only">Mobile</dt>
+                <dd className="truncate text-muted-foreground">{me.phone || "No mobile number"}</dd>
+              </div>
+              {me.idNumber && (
+                <div className="min-w-0">
+                  <dt className="sr-only">ID number</dt>
+                  <dd className="truncate text-muted-foreground">ID {me.idNumber}</dd>
+                </div>
+              )}
+            </dl>
+            <Link
+              href="/profile"
+              className="shrink-0 text-sm font-semibold text-brand-purple underline-offset-4 hover:underline"
+            >
+              Edit my details
+            </Link>
+          </div>
+        </Step>
+      ) : (
       <Step
         n={1}
         title={onBehalf ? "Requester details" : "Your details"}
@@ -185,6 +232,7 @@ export function RequestForm({
           />
         </Field>
       </Step>
+      )}
 
       <Step n={2} title="Your concern" hint="Tell us what is wrong. The more detail, the faster we can fix it.">
         <RequestTypePicker categories={categories} />

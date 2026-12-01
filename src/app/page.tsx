@@ -1,9 +1,7 @@
 import Link from "next/link";
-import { eq } from "drizzle-orm";
-import { db, schema } from "@/db";
 import { getCurrentUser } from "@/lib/auth";
 import { allowedDomain } from "@/lib/google-auth";
-import { activeCategories, activeDepartments } from "@/lib/queries";
+import { activeCategories, activeDepartments, requesterFormProfile } from "@/lib/queries";
 import { activeFaqs, activeTeam, galleryWithPhotos, getSettings, landingStats } from "@/lib/public-content";
 import { PUBLIC_LIMITS } from "@/lib/uploads";
 import { isStaff } from "@/lib/workflow";
@@ -32,21 +30,7 @@ export default async function Home() {
   const domain = allowedDomain();
   const staff = !!user && isStaff(user.role);
   // A signed-in requester gets their details filled in on the form.
-  const [me] =
-    user && !staff
-      ? await db
-          .select({
-            fullName: schema.users.fullName,
-            email: schema.users.email,
-            phone: schema.users.phone,
-            idNumber: schema.users.idNumber,
-            departmentId: schema.users.departmentId,
-            requesterType: schema.users.requesterType,
-          })
-          .from(schema.users)
-          .where(eq(schema.users.id, user.id))
-          .limit(1)
-      : [];
+  const me = user && !staff ? await requesterFormProfile(user.id) : null;
 
   return (
     <div className="flex min-h-screen flex-col bg-background">

@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
@@ -13,6 +14,7 @@ const profileSchema = z.object({
   idNumber: z.string().trim().max(40).optional(),
   departmentId: z.string().optional(),
   position: z.string().trim().max(120).optional(),
+  requesterType: z.enum(["student", "faculty", "staff"]).optional(),
 });
 
 export async function updateProfile(_: ActionState, form: FormData): Promise<ActionState> {
@@ -28,6 +30,7 @@ export async function updateProfile(_: ActionState, form: FormData): Promise<Act
       idNumber: v.idNumber || null,
       departmentId: v.departmentId ? Number(v.departmentId) : null,
       position: v.position || null,
+      ...(v.requesterType ? { requesterType: v.requesterType } : {}),
     })
     .where(eq(schema.users.id, user.id));
   revalidatePath("/", "layout");
@@ -60,4 +63,34 @@ export async function changePassword(_: ActionState, form: FormData): Promise<Ac
     .where(eq(schema.users.id, user.id));
   await revokeOtherSessions(user.id);
   return { ok: "Password changed. Other devices were signed out." };
+}
+
+const welcomeSchema = z.object({
+  fullName: z.string().trim().min(2, "Enter your full name.").max(120),
+  requesterType: z.enum(["student", "faculty", "staff"], { message: "Choose student, faculty or staff." }),
+  departmentId: z.coerce.number().int().positive("Choose your office or department."),
+  idNumber: z.string().trim().max(40).optional(),
+  phone: z.string().trim().max(30).optional(),
+  next: z.string().optional(),
+});
+
+/** One-time details for a requester who signed in with Google. */
+export async function completeProfile(_: ActionState, form: FormData): Promise<ActionState> {
+  const user = await requireUser();
+  const parsed = welcomeSchema.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const v = parsed.data;
+  await db
+    .update(schema.users)
+    .set({
+      fullName: v.fullName,
+      requesterType: v.requesterType,
+      departmentId: v.departmentId,
+      idNumber: v.idNumber || null,
+      phone: v.phone || null,
+    })
+    .where(eq(schema.users.id, user.id));
+  revalidatePath("/", "layout");
+  const next = v.next && v.next.startsWith("/") && !v.next.startsWith("//") ? v.next : "/requests/new";
+  redirect(next);
 }
