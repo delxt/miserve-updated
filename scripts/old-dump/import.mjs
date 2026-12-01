@@ -42,8 +42,14 @@ const MEDIA_DIR = path.resolve(process.env.MEDIA_DIR || "./storage/media");
 const manila = (v) => (v ? new Date(`${String(v).replace(" ", "T")}+08:00`) : null);
 /** TIMESTAMP columns were dumped in UTC (the dump sets time_zone = +00:00). */
 const utc = (v) => (v ? new Date(`${String(v).replace(" ", "T")}Z`) : null);
+/**
+ * The live database lost "ñ" in some names (stored as U+FFFD, e.g. "NI?A"). Between
+ * letters it can only be ñ/Ñ in this data, so put it back.
+ */
+const fixEnye = (s) =>
+  s.replace(/(?<=\p{L})�(?=\p{L})/gu, (_m, i, str) => (/\p{Lu}/u.test(str[i - 1]) ? "Ñ" : "ñ"));
 const clean = (v) => {
-  const s = v === null || v === undefined ? "" : String(v).trim();
+  const s = v === null || v === undefined ? "" : fixEnye(String(v).trim());
   return s === "" ? null : s;
 };
 const fullName = (u) => [u.firstname, u.middlename, u.lastname].map(clean).filter(Boolean).join(" ");

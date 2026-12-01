@@ -254,28 +254,3 @@ export async function reportSummary({ from, to }: ReportRange) {
   ]);
   return { byStatus, byCategory, byDepartment, byMonth, byTech, totals };
 }
-
-export async function reportRows({ from, to }: ReportRange) {
-  return db
-    .select({
-      code: tickets.code,
-      createdAt: tickets.createdAt,
-      subject: tickets.subject,
-      category: categories.name,
-      department: departments.name,
-      requester: tickets.requesterName,
-      priority: tickets.priority,
-      status: tickets.status,
-      assignee: assignee.fullName,
-      resolvedAt: tickets.resolvedAt,
-      closedAt: tickets.closedAt,
-      rating: tickets.rating,
-      feedback: tickets.feedback,
-    })
-    .from(tickets)
-    .leftJoin(assignee, eq(tickets.assignedToId, assignee.id))
-    .innerJoin(categories, eq(tickets.categoryId, categories.id))
-    .leftJoin(departments, eq(tickets.departmentId, departments.id))
-    .where(and(gte(tickets.createdAt, from), lt(tickets.createdAt, to)))
-    .orderBy(asc(tickets.createdAt));
-}

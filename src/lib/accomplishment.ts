@@ -1,0 +1,137 @@
+import "server-only";
+import { and, asc, count, desc, eq, gte, inArray, lt, sql, type SQL } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
+import { db, schema } from "@/db";
+import { parseRange } from "@/lib/report-range";
+import { STATUSES, type Status } from "@/lib/workflow";
+
+/**
+ * The MIS Accomplishment Report from the original MIServe: requests filed in a period,
+ * filtered by status and technician, with a printable signed version.
+ */
+
+const { tickets, users, departments, siteSettings } = schema;
+const tech = alias(users, "report_tech");
+
+/** "done" = resolved or closed (what the office accomplished). */
+export const REPORT_STATUSES = ["done", "all", ...STATUSES] as const;
+export type ReportStatus = (typeof REPORT_STATUSES)[number];
+export const REPORT_PAGE_SIZE = 25;
+
+export type ReportFilters = {
+  range: ReturnType<typeof parseRange>;
+  status: ReportStatus;
+  techId: string;
+  page: number;
+};
+
+type Params = Record<string, string | string[] | undefined> | URLSearchParams;
+const get = (sp: Params, k: string) => {
+  const v = sp instanceof URLSearchParams ? sp.get(k) : sp[k];
+  return (Array.isArray(v) ? v[0] : v) ?? "";
+};
+
+export function parseReportFilters(sp: Params): ReportFilters {
+  const statusRaw = get(sp, "status");
+  const techId = get(sp, "tech");
+  return {
+    range: parseRange(get(sp, "from") || null, get(sp, "to") || null),
+    status: (REPORT_STATUSES as readonly string[]).includes(statusRaw) ? (statusRaw as ReportStatus) : "done",
+    techId: /^[0-9a-f-]{36}$/i.test(techId) ? techId : "",
+    page: Math.max(1, Number(get(sp, "page")) || 1),
+  };
+}
+
+/** Query string for links that keep the current filters. */
+export function reportQuery(f: ReportFilters, extra: Record<string, string | number> = {}) {
+  const p = new URLSearchParams({ from: f.range.fromStr, to: f.range.toStr, status: f.status });
+  if (f.techId) p.set("tech", f.techId);
+  for (const [k, v] of Object.entries(extra)) p.set(k, String(v));
+  return p.toString();
+}
+
+function where(f: ReportFilters, withStatus = true) {
+  const conds: SQL[] = [gte(tickets.createdAt, f.range.from), lt(tickets.createdAt, f.range.to)];
+  if (f.techId) conds.push(eq(tickets.assignedToId, f.techId));
+  if (withStatus) {
+    if (f.status === "done") conds.push(inArray(tickets.status, ["resolved", "closed"]));
+    else if (f.status !== "all") conds.push(eq(tickets.status, f.status as Status));
+  }
+  return and(...conds);
+}
+
+const rowSelect = {
+  id: tickets.id,
+  code: tickets.code,
+  subject: tickets.subject,
+  requestTypes: tickets.requestTypes,
+  requestTypeSpecify: tickets.requestTypeSpecify,
+  createdAt: tickets.createdAt,
+  completedAt: sql<Date | null>`coalesce(${tickets.resolvedAt}, ${tickets.closedAt})`.mapWith((v) => (v ? new Date(v) : null)),
+  requester: tickets.requesterName,
+  office: departments.name,
+  technician: tech.fullName,
+  status: tickets.status,
+};
+
+/** One page of rows (or all rows when `all` is set, for print and CSV). */
+export async function reportRows(f: ReportFilters, all = false) {
+  const q = db
+    .select(rowSelect)
+    .from(tickets)
+    .leftJoin(departments, eq(tickets.departmentId, departments.id))
+    .leftJoin(tech, eq(tickets.assignedToId, tech.id))
+    .where(where(f))
+    .orderBy(desc(tickets.createdAt), desc(tickets.id));
+  return all ? q : q.limit(REPORT_PAGE_SIZE).offset((f.page - 1) * REPORT_PAGE_SIZE);
+}
+
+/** Counts for the summary boxes (ignores the status filter so every box is meaningful). */
+export async function reportCounts(f: ReportFilters) {
+  const [[c], [shown]] = await Promise.all([
+    db
+      .select({
+        total: count(),
+        open: sql<number>`count(*) filter (where ${tickets.status} in ('pending','assigned','in_progress'))`.mapWith(Number),
+        notCompleted: sql<number>`count(*) filter (where ${tickets.status} = 'on_hold')`.mapWith(Number),
+        completed: sql<number>`count(*) filter (where ${tickets.status} = 'resolved')`.mapWith(Number),
+        closed: sql<number>`count(*) filter (where ${tickets.status} = 'closed')`.mapWith(Number),
+        cancelled: sql<number>`count(*) filter (where ${tickets.status} = 'cancelled')`.mapWith(Number),
+      })
+      .from(tickets)
+      .where(where(f, false)),
+    db.select({ n: count() }).from(tickets).where(where(f)),
+  ]);
+  return { ...c, shown: shown.n, pages: Math.max(1, Math.ceil(shown.n / REPORT_PAGE_SIZE)) };
+}
+
+export function technicianOptions() {
+  return db
+    .select({ id: users.id, name: users.fullName, position: users.position, role: users.role })
+    .from(users)
+    .where(inArray(users.role, ["technician", "admin"]))
+    .orderBy(asc(users.fullName));
+}
+
+// ---- Signatories (kept in site_settings so they stay the same each month) ----
+
+export const DEFAULT_SIGNATORIES = {
+  sig1Name: "RODELOU G. TUYOR, MIT",
+  sig1Title: "MIS Director",
+  sig2Name: "ROWENA P. MONTESCLAROS",
+  sig2Title: "Immediate Head",
+  sig3Name: "LUZMINDA G. MACHETE, EdD",
+  sig3Title: "Campus Director",
+};
+export type Signatories = typeof DEFAULT_SIGNATORIES;
+export const SIGNATORY_KEYS = Object.keys(DEFAULT_SIGNATORIES) as (keyof Signatories)[];
+
+export async function getSignatories(): Promise<Signatories> {
+  const rows = await db
+    .select()
+    .from(siteSettings)
+    .where(inArray(siteSettings.key, SIGNATORY_KEYS.map((k) => `report.${k}`)));
+  const out = { ...DEFAULT_SIGNATORIES };
+  for (const r of rows) out[r.key.slice(7) as keyof Signatories] = r.value;
+  return out;
+}
