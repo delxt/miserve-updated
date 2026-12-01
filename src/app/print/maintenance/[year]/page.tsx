@@ -4,7 +4,6 @@ import { asc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { SHEET_CSS, SheetFooter, SheetHeader } from "@/components/form-sheet";
-import { yearSummary } from "@/lib/maintenance-stats";
 import { PrintButton } from "../../[code]/print-button";
 
 export const metadata: Metadata = { title: "Maintenance Schedule", robots: { index: false } };
@@ -42,17 +41,12 @@ export default async function PrintMaintenancePage({ params }: PageProps<"/print
       .innerJoin(departments, eq(mo.departmentId, departments.id))
       .orderBy(asc(mo.sortOrder), asc(departments.name)),
     db
-      .select({ d: grid.departmentId, m: grid.month, s: grid.status, total: grid.totalUnits, done: grid.maintainedUnits })
+      .select({ d: grid.departmentId, m: grid.month, s: grid.status })
       .from(grid)
       .where(eq(grid.year, year)),
     db.select().from(prep).where(eq(prep.year, year)).limit(1),
   ]);
   const marks = new Map(cells.map((c) => [`${c.d}-${c.m}`, c.s]));
-  const { byOffice, overall } = yearSummary(
-    cells.map((c) => ({ departmentId: c.d, month: c.m, status: c.s, totalUnits: c.total, maintainedUnits: c.done })),
-    offices.map((o) => o.id),
-  );
-  const pctText = (v: number | null) => (v == null ? "" : `${v}%`);
   const pages: (typeof offices)[] = [];
   for (let i = 0; i < Math.max(offices.length, 1); i += ROWS_PER_PAGE) pages.push(offices.slice(i, i + ROWS_PER_PAGE));
 
@@ -76,9 +70,6 @@ export default async function PrintMaintenancePage({ params }: PageProps<"/print
                     Unit / Office
                   </th>
                   <th colSpan={12}>Month</th>
-                  <th rowSpan={2} style={{ width: "16mm" }}>
-                    % Maint.
-                  </th>
                 </tr>
                 <tr>
                   {Array.from({ length: 12 }, (_, m) => (
@@ -89,7 +80,7 @@ export default async function PrintMaintenancePage({ params }: PageProps<"/print
               <tbody>
                 {rows.length === 0 && (
                   <tr>
-                    <td colSpan={14} style={{ fontStyle: "italic", color: "#777" }}>
+                    <td colSpan={13} style={{ fontStyle: "italic", color: "#777" }}>
                       No offices on the schedule.
                     </td>
                   </tr>
@@ -105,23 +96,9 @@ export default async function PrintMaintenancePage({ params }: PageProps<"/print
                         </td>
                       );
                     })}
-                    <td style={{ fontWeight: 700 }}>{pctText(byOffice.get(o.id)?.percent ?? null)}</td>
                   </tr>
                 ))}
               </tbody>
-              {p === pages.length - 1 && rows.length > 0 && (
-                <tfoot>
-                  <tr>
-                    <td className="o" style={{ fontWeight: 700 }}>
-                      All offices
-                    </td>
-                    <td colSpan={12} style={{ textAlign: "left", paddingLeft: "2mm" }}>
-                      {overall.done} of {overall.scheduled} visits done · {overall.maintained} of {overall.units} ICT units maintained
-                    </td>
-                    <td style={{ fontWeight: 700 }}>{pctText(overall.percent)}</td>
-                  </tr>
-                </tfoot>
-              )}
             </table>
             <div className="ms-legend">
               <span>
