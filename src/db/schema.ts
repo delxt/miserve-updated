@@ -124,6 +124,8 @@ export const tickets = pgTable(
     actionTaken: text("action_taken"),
     furtherActions: text("further_actions"),
     remarks: text("remarks"),
+    // Last "still waiting to be taken" reminder sent to MIS staff.
+    lastRemindedAt: timestamp("last_reminded_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     resolvedAt: timestamp("resolved_at", { withTimezone: true }),
@@ -405,7 +407,7 @@ export const ticketReads = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.ticketId] })],
 );
 
-export const notificationType = pgEnum("notification_type", ["new_request", "assigned"]);
+export const notificationType = pgEnum("notification_type", ["new_request", "assigned", "reminder"]);
 
 /** In-app notices for MIS staff (new requests, requests assigned to them). */
 export const notifications = pgTable(

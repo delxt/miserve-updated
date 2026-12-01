@@ -11,7 +11,13 @@ import type { ActionState } from "@/lib/action-state";
 import { checkTrackingKey, clientIp, rateLimit, trackingKey, trackingUrl } from "@/lib/guest";
 import { PUBLIC_LIMITS, pickFiles, saveFile } from "@/lib/uploads";
 import { ACTIONS, OTHERS } from "@/lib/request-types";
-import { emailNewRequest, markTicketNotificationsRead, notifyAssigned, notifyNewRequest } from "@/lib/notifications";
+import {
+  clearTicketNotices,
+  emailNewRequest,
+  markTicketNotificationsRead,
+  notifyAssigned,
+  notifyNewRequest,
+} from "@/lib/notifications";
 import { after } from "next/server";
 import {
   PRIORITIES,
@@ -362,6 +368,7 @@ export async function assignTicket(_: ActionState, form: FormData): Promise<Acti
     fromStatus: t.status !== status ? t.status : null,
     toStatus: t.status !== status ? status : null,
   });
+  if (assigneeId) await clearTicketNotices(t.id);
   if (assigneeId && assigneeId !== user.id) await notifyAssigned(t.id, assigneeId, user.fullName);
   refresh(t.code);
   return { ok: assigneeId ? `Assigned to ${assigneeName}.` : "Unassigned." };
@@ -492,6 +499,7 @@ export async function takeTicket(_: ActionState, form: FormData): Promise<Action
     toStatus: t.status !== status ? status : null,
   });
   await markTicketNotificationsRead(user.id, t.id);
+  await clearTicketNotices(t.id);
   refresh(t.code);
   revalidatePath("/requests");
   revalidatePath("/dashboard");

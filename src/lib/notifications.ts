@@ -94,7 +94,11 @@ export async function staffWorkload() {
 }
 
 /** Emails every active MIS staff member about a new request (when SMTP is set up). */
-export async function emailNewRequest(ticketId: number, exceptUserId?: string | null) {
+export async function emailNewRequest(
+  ticketId: number,
+  exceptUserId?: string | null,
+  opts: { reminder?: boolean; waitingMinutes?: number } = {},
+) {
   if (!mailConfigured()) return;
   const [row] = await db
     .select({
@@ -108,12 +112,13 @@ export async function emailNewRequest(ticketId: number, exceptUserId?: string | 
       requesterType: t.requesterType,
       location: t.location,
       office: schema.departments.name,
+      assignedToId: t.assignedToId,
     })
     .from(t)
     .leftJoin(schema.departments, eq(t.departmentId, schema.departments.id))
     .where(eq(t.id, ticketId))
     .limit(1);
-  if (!row) return;
+  if (!row || (opts.reminder && row.assignedToId)) return;
   const staff = await db
     .select({ email: users.email })
     .from(users)
@@ -132,6 +137,11 @@ export async function emailNewRequest(ticketId: number, exceptUserId?: string | 
   const link = `${base}/requests/${row.code}`;
   const types = describeTypes(row.requestTypes, row.requestTypeSpecify).join(", ") || "—";
   const who = [row.requesterName, row.requesterType, row.office].filter(Boolean).join(" · ");
+  const waited = opts.waitingMinutes
+    ? opts.waitingMinutes >= 120
+      ? `${Math.floor(opts.waitingMinutes / 60)} hours`
+      : `${opts.waitingMinutes} minutes`
+    : "";
   const excerpt = row.description.length > 600 ? `${row.description.slice(0, 600)}…` : row.description;
   const lines: [string, string][] = [
     ["Ticket", row.code ?? ""],
@@ -141,7 +151,7 @@ export async function emailNewRequest(ticketId: number, exceptUserId?: string | 
     ...(row.location ? ([["Location", row.location]] as [string, string][]) : []),
   ];
   const text = [
-    `New MIS support request: ${row.subject}`,
+    opts.reminder ? `Still waiting to be taken (${waited}): ${row.subject}` : `New MIS support request: ${row.subject}`,
     "",
     ...lines.map(([k, v]) => `${k}: ${v}`),
     "",
@@ -154,7 +164,7 @@ export async function emailNewRequest(ticketId: number, exceptUserId?: string | 
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden">
 <tr><td style="background:#211470;padding:18px 24px;color:#ffffff;font-size:13px;font-weight:bold;letter-spacing:.5px">MIServe · BISU Candijay MIS Office</td></tr>
 <tr><td style="padding:24px">
-<p style="margin:0 0 4px;font-size:12px;color:#5a46c7;font-weight:bold">NEW REQUEST · ${esc(row.code ?? "")}</p>
+<p style="margin:0 0 4px;font-size:12px;color:${opts.reminder ? "#c94a4a" : "#5a46c7"};font-weight:bold">${opts.reminder ? `STILL WAITING · ${esc(waited)}` : "NEW REQUEST"} · ${esc(row.code ?? "")}</p>
 <h1 style="margin:0 0 16px;font-size:20px;line-height:1.3">${esc(row.subject)}</h1>
 <table role="presentation" cellpadding="0" cellspacing="0" style="font-size:14px;margin-bottom:16px">
 ${lines.map(([k, v]) => `<tr><td style="padding:3px 16px 3px 0;color:#6b6880;white-space:nowrap">${esc(k)}</td><td style="padding:3px 0">${esc(v)}</td></tr>`).join("")}
@@ -165,5 +175,91 @@ ${lines.map(([k, v]) => `<tr><td style="padding:3px 16px 3px 0;color:#6b6880;whi
 </td></tr></table>
 <p style="font-size:11px;color:#8c89a0;margin:12px 0 0">You get this because you are MIS staff in MIServe.</p>
 </td></tr></table></body></html>`;
-  await sendMail({ bcc, subject: `New MIS request ${row.code}: ${row.subject}`, text, html });
+  await sendMail({
+    bcc,
+    subject: opts.reminder
+      ? `Still waiting (${waited}): ${row.code} ${row.subject}`
+      : `New MIS request ${row.code}: ${row.subject}`,
+    text,
+    html,
+  });
+}
+
+/** Once someone has a request, everyone else's notices about it are done. */
+export async function clearTicketNotices(ticketId: number) {
+  await db
+    .update(n)
+    .set({ readAt: new Date() })
+    .where(and(eq(n.ticketId, ticketId), isNull(n.readAt), inArray(n.type, ["new_request", "reminder"])));
+}
+
+/** Open requests nobody has taken yet, oldest first (pinned at the top of the bell). */
+export function waitingRequests(limit = 10) {
+  return db
+    .select({ code: t.code, subject: t.subject, requesterName: t.requesterName, createdAt: t.createdAt, priority: t.priority })
+    .from(t)
+    .where(and(isNull(t.assignedToId), inArray(t.status, ["pending"])))
+    .orderBy(t.createdAt)
+    .limit(limit);
+}
+
+// ---- "Still waiting" reminders --------------------------------------------
+
+function reminderSettings() {
+  const minutes = Number(process.env.REMINDER_MINUTES ?? 30);
+  const [h1, h2] = (process.env.REMINDER_HOURS || "7-18").split("-").map(Number);
+  const [d1, d2] = (process.env.REMINDER_DAYS || "1-5").split("-").map(Number);
+  return { minutes, h1, h2, d1, d2 };
+}
+
+/** True during MIS office hours in Manila (default 7:00–17:59, Monday–Friday). */
+export function inOfficeHours(now = new Date()) {
+  const { h1, h2, d1, d2 } = reminderSettings();
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Manila", hour: "numeric", hourCycle: "h23", weekday: "short" }).formatToParts(now);
+  const hour = Number(parts.find((p) => p.type === "hour")?.value);
+  const day = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(parts.find((p) => p.type === "weekday")?.value ?? "");
+  return hour >= h1 && hour < h2 && day >= d1 && day <= d2;
+}
+
+/**
+ * Re-notifies every MIS staff member (bell, desktop and email) about each request that
+ * has waited REMINDER_MINUTES without being taken, then again every REMINDER_MINUTES
+ * until someone takes it. Runs from the server's background timer.
+ */
+export async function sendReminders(now = new Date()) {
+  const { minutes } = reminderSettings();
+  if (!(minutes > 0) || !inOfficeHours(now)) return 0;
+  const cutoff = new Date(now.getTime() - minutes * 60_000);
+  // Claim the due requests in one statement, so two timers can't remind twice.
+  const due = await db
+    .update(t)
+    .set({ lastRemindedAt: now })
+    .where(
+      and(
+        isNull(t.assignedToId),
+        eq(t.status, "pending"),
+        sql`coalesce(${t.lastRemindedAt}, ${t.createdAt}) <= ${cutoff}`,
+      ),
+    )
+    .returning({ id: t.id, requesterName: t.requesterName, createdAt: t.createdAt });
+  if (!due.length) return 0;
+  const staff = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(and(eq(users.active, true), inArray(users.role, ["technician", "admin"])));
+  for (const r of due) {
+    if (staff.length) {
+      // One live notice per person per request: the older unread one is replaced.
+      await db
+        .update(n)
+        .set({ readAt: now })
+        .where(and(eq(n.ticketId, r.id), inArray(n.type, ["new_request", "reminder"]), isNull(n.readAt)));
+      await db.insert(n).values(staff.map((x) => ({ userId: x.id, ticketId: r.id, type: "reminder" as const, actorName: r.requesterName })));
+    }
+    await emailNewRequest(r.id, null, {
+      reminder: true,
+      waitingMinutes: Math.round((now.getTime() - r.createdAt.getTime()) / 60_000),
+    });
+  }
+  return due.length;
 }

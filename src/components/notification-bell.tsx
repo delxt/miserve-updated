@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 
 type Item = {
   id: number;
-  type: "new_request" | "assigned";
+  type: "new_request" | "assigned" | "reminder";
   actorName: string | null;
   readAt: string | null;
   createdAt: string;
@@ -23,7 +23,8 @@ type Item = {
   assignedToId: string | null;
   assigneeName: string | null;
 };
-type Data = { items: Item[]; unread: number; me: string };
+type Waiting = { code: string; subject: string; requesterName: string | null; createdAt: string; priority: string };
+type Data = { items: Item[]; unread: number; me: string; waiting: Waiting[] };
 
 const POLL_MS = 30_000;
 const OPEN = ["pending", "assigned", "in_progress", "on_hold"];
@@ -57,7 +58,8 @@ export function NotificationBell() {
     if (seen.current !== null && newest > seen.current) {
       const fresh = next.items.filter((i) => i.id > seen.current! && !i.readAt);
       for (const i of fresh.slice(0, 3)) {
-        const title = i.type === "new_request" ? "New MIS request" : "Request assigned to you";
+        const title =
+          i.type === "new_request" ? "New MIS request" : i.type === "reminder" ? "Still waiting to be taken" : "Request assigned to you";
         const body = `${i.code} · ${i.subject}${i.actorName ? ` — ${i.actorName}` : ""}`;
         toast(title, { description: body, action: { label: "Open", onClick: () => router.push(`/requests/${i.code}`) } });
         if (typeof Notification !== "undefined" && Notification.permission === "granted" && document.hidden) {
@@ -116,8 +118,11 @@ export function NotificationBell() {
       }}
     >
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative" aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`}>
+        <Button variant="ghost" size="icon" className="relative" aria-label={`Notifications${unread ? `, ${unread} unread` : ""}${data?.waiting.length ? `, ${data.waiting.length} waiting to be taken` : ""}`}>
           {unread ? <BellRingIcon aria-hidden /> : <BellIcon aria-hidden />}
+          {unread === 0 && !!data?.waiting.length && (
+            <span className="absolute top-1 right-1 size-2.5 rounded-full bg-amber-500 ring-2 ring-card" aria-hidden />
+          )}
           {unread > 0 && (
             <span className="absolute -top-0.5 -right-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-gold px-1 text-[11px] font-bold text-brand-midnight ring-2 ring-card">
               {unread > 99 ? "99+" : unread}
@@ -143,7 +148,35 @@ export function NotificationBell() {
             <BellRingIcon className="size-4" aria-hidden /> Turn on desktop alerts for new requests
           </button>
         )}
-        <ul className="max-h-[60vh] divide-y divide-border overflow-y-auto">
+        <div className="max-h-[65vh] overflow-y-auto">
+        {!!data?.waiting.length && (
+          <section aria-label="Waiting to be taken" className="border-b bg-amber-50/60">
+            <p className="flex items-center justify-between px-4 pt-3 pb-1 text-xs font-bold tracking-wide text-amber-800 uppercase">
+              Waiting to be taken
+              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px]">{data.waiting.length}</span>
+            </p>
+            <ul className="divide-y divide-amber-100">
+              {data.waiting.map((w) => (
+                <li key={w.code} className="flex items-center gap-3 px-4 py-2.5">
+                  <Link
+                    href={`/requests/${w.code}`}
+                    onClick={() => setOpen(false)}
+                    className="min-w-0 flex-1 hover:underline"
+                  >
+                    <span className="block truncate text-sm font-medium text-foreground">{w.subject}</span>
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {w.code} · {w.requesterName ?? "Requester"} · waiting {ago(w.createdAt).replace(" ago", "")}
+                    </span>
+                  </Link>
+                  <Button size="sm" variant="gold" onClick={() => take(w.code)} disabled={busy}>
+                    <HandIcon aria-hidden /> Take
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        <ul className="divide-y divide-border">
           {!data?.items.length && (
             <li className="flex flex-col items-center gap-2 px-4 py-10 text-center text-sm text-muted-foreground">
               <InboxIcon className="size-7 opacity-50" aria-hidden />
@@ -167,12 +200,12 @@ export function NotificationBell() {
                     className="block hover:underline"
                   >
                     <span className="block text-xs font-semibold text-brand-purple">
-                      {i.type === "new_request" ? "New request" : "Assigned to you"} · {i.code}
+                      {i.type === "new_request" ? "New request" : i.type === "reminder" ? "Still waiting" : "Assigned to you"} · {i.code}
                     </span>
                     <span className="line-clamp-2 text-sm font-medium text-foreground">{i.subject}</span>
                   </Link>
                   <p className="mt-0.5 text-xs text-muted-foreground">
-                    {i.type === "new_request" ? `From ${i.actorName ?? "a requester"}` : `By ${i.actorName ?? "an admin"}`} · {ago(i.createdAt)}
+                    {i.type === "assigned" ? `By ${i.actorName ?? "an admin"}` : `From ${i.actorName ?? "a requester"}`} · {ago(i.createdAt)}
                   </p>
                   <div className="mt-2">
                     {free ? (
@@ -192,6 +225,7 @@ export function NotificationBell() {
             );
           })}
         </ul>
+        </div>
         <div className="border-t px-4 py-2.5 text-right">
           <Link
             href="/requests?scope=unassigned"
