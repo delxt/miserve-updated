@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { asc, eq } from "drizzle-orm";
 import { LockIcon } from "lucide-react";
 import { db, schema } from "@/db";
-import { PublicShell } from "@/components/landing/public-shell";
 import { InventoryPublicForm } from "@/components/inventory-public-form";
 
 export const metadata: Metadata = { title: "ICT inventory form", robots: { index: false, follow: false } };
@@ -20,8 +19,8 @@ export default async function InventoryFormPage({ params, searchParams }: PagePr
   const office = offices.find((o) => o.id === officeId) ?? null;
 
   return (
-    <PublicShell>
-      <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-10 sm:py-14">
+    <>
+      <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-6 sm:py-10">
         {!f || !f.active ? (
           <div className="flex flex-col items-center gap-3 rounded-2xl bg-card p-10 text-center shadow-[0_8px_30px_-12px_rgba(16,24,40,0.12)] ring-1 ring-black/[0.04]">
             <LockIcon className="size-10 text-muted-foreground" aria-hidden />
@@ -46,6 +45,6 @@ export default async function InventoryFormPage({ params, searchParams }: PagePr
           </>
         )}
       </div>
-    </PublicShell>
+    </>
   );
 }

@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { and, asc, eq } from "drizzle-orm";
 import { CheckCircle2Icon, ClockIcon, SearchXIcon, XCircleIcon } from "lucide-react";
 import { db, schema } from "@/db";
-import { PublicShell } from "@/components/landing/public-shell";
 
 export const metadata: Metadata = { title: "Inventory list status", robots: { index: false, follow: false } };
 
@@ -35,8 +34,8 @@ export default async function InventoryStatusPage({ params }: PageProps<"/invent
   const waiting = rows.filter((r) => r.status === "pending").length;
 
   return (
-    <PublicShell>
-      <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-10 sm:py-14">
+    <>
+      <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-6 sm:py-10">
         {!sub ? (
           <div className="flex flex-col items-center gap-3 rounded-2xl bg-card p-10 text-center shadow-[0_8px_30px_-12px_rgba(16,24,40,0.12)] ring-1 ring-black/[0.04]">
             <SearchXIcon className="size-10 text-muted-foreground" aria-hidden />
@@ -75,7 +74,7 @@ export default async function InventoryStatusPage({ params }: PageProps<"/invent
           </>
         )}
       </div>
-    </PublicShell>
+    </>
   );
 }
 

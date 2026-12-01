@@ -222,7 +222,7 @@ export function InventoryPublicForm({
             <legend className="sr-only">Item {n + 1}</legend>
             <label
               className={cn(
-                "relative flex aspect-square cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border-2 border-dashed text-center text-xs text-muted-foreground transition-colors hover:border-brand-purple-300 hover:bg-muted/50",
+                "relative flex aspect-video cursor-pointer sm:aspect-square flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border-2 border-dashed text-center text-xs text-muted-foreground transition-colors hover:border-brand-purple-300 hover:bg-muted/50",
                 it.preview ? "border-transparent" : "border-border",
               )}
             >
