@@ -13,6 +13,8 @@ import {
 import { requireUser } from "@/lib/auth";
 import { recentTickets, statusCounts, type TicketScope } from "@/lib/queries";
 import { OPEN_STATUSES, STATUS_LABELS, isStaff, type Status } from "@/lib/workflow";
+import { staffWorkload } from "@/lib/notifications";
+import { TakeButton } from "@/components/take-button";
 import { fmtDateTime } from "@/lib/format";
 import { PageHeader } from "@/components/page-header";
 import { PriorityBadge, StatusBadge } from "@/components/status-badge";
@@ -72,6 +74,7 @@ function RecentList({
   href,
   showRequester,
   empty,
+  takeable,
 }: {
   title: string;
   description: string;
@@ -79,6 +82,8 @@ function RecentList({
   href: string;
   showRequester?: boolean;
   empty: string;
+  /** Show a "Take" button on each row (unassigned queue). */
+  takeable?: boolean;
 }) {
   return (
     <Card>
@@ -103,10 +108,10 @@ function RecentList({
         ) : (
           <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
             {rows.map((t) => (
-              <li key={t.code}>
+              <li key={t.code} className="flex items-center gap-2 pr-3">
                 <Link
                   href={`/requests/${t.code}`}
-                  className="group flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 text-sm hover:bg-muted/60"
+                  className="group flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 text-sm hover:bg-muted/60"
                 >
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium text-foreground group-hover:text-primary">{t.subject}</p>
@@ -120,6 +125,7 @@ function RecentList({
                     <StatusBadge status={t.status} />
                   </div>
                 </Link>
+                {takeable && <TakeButton code={t.code!} />}
               </li>
             ))}
           </ul>
@@ -159,11 +165,12 @@ export default async function DashboardPage() {
     );
   }
 
-  const [allCounts, mine, unassigned, assigned] = await Promise.all([
+  const [allCounts, mine, unassigned, assigned, team] = await Promise.all([
     statusCounts(user, "all"),
     statusCounts(user, "assigned"),
     recentTickets(user, "unassigned"),
     recentTickets(user, "assigned"),
+    staffWorkload(),
   ]);
   const myOpen = OPEN_STATUSES.reduce((n, s) => n + mine[s], 0);
 
@@ -184,6 +191,40 @@ export default async function DashboardPage() {
       </PageHeader>
       <div className="flex flex-col gap-6">
         <StatGrid counts={allCounts} scope="all" />
+        <Card>
+          <CardHeader>
+            <CardTitle>Team workload</CardTitle>
+            <CardDescription>Open requests per MIS staff member. Whoever is free can take the next one.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {team.map((m) => {
+                const free = m.open === 0;
+                return (
+                  <li key={m.id} className="flex items-center gap-3 rounded-lg border border-border px-3 py-2.5">
+                    <span
+                      className={`size-2.5 shrink-0 rounded-full ${free ? "bg-success" : m.open < 5 ? "bg-brand-gold" : "bg-destructive"}`}
+                      aria-hidden
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">
+                        {m.name}
+                        {m.id === user.id ? " (you)" : ""}
+                      </p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {m.position ?? (m.role === "admin" ? "Administrator" : "MIS Technician")}
+                      </p>
+                    </div>
+                    <span className="text-right text-xs">
+                      <span className="block text-base font-bold">{m.open}</span>
+                      <span className="text-muted-foreground">{free ? "free" : "open"}</span>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </CardContent>
+        </Card>
         <div className="grid gap-6 xl:grid-cols-2">
           <RecentList
             title="Waiting for a technician"
@@ -191,6 +232,7 @@ export default async function DashboardPage() {
             rows={unassigned}
             href="/requests?scope=unassigned"
             showRequester
+            takeable
             empty="Every open request has a technician."
           />
           <RecentList

@@ -3,7 +3,8 @@ import Link from "next/link";
 import { PlusIcon, SearchIcon } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { activeCategories, activeDepartments, listTickets, type TicketScope } from "@/lib/queries";
-import { STATUSES, STATUS_LABELS, isStaff } from "@/lib/workflow";
+import { OPEN_STATUSES, STATUSES, STATUS_LABELS, isStaff } from "@/lib/workflow";
+import { TakeButton } from "@/components/take-button";
 import { fmtDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/page-header";
@@ -198,7 +199,12 @@ export default async function RequestsPage({ searchParams }: PageProps<"/request
                 </TableCell>
                 {staff && (
                   <TableCell className="hidden xl:table-cell">
-                    {t.assigneeName ?? <span className="text-muted-foreground">Unassigned</span>}
+                    {t.assigneeName ??
+                      (OPEN_STATUSES.includes(t.status) ? (
+                        <TakeButton code={t.code!} />
+                      ) : (
+                        <span className="text-muted-foreground">Unassigned</span>
+                      ))}
                   </TableCell>
                 )}
                 <TableCell className="hidden pr-4 text-xs text-muted-foreground sm:table-cell">

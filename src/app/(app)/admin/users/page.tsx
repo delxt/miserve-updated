@@ -82,7 +82,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
 
   return (
     <>
-      <PageHeader title="Users" description="MIS staff accounts, and any requester accounts kept from the old system.">
+      <PageHeader title="Users" description="Open an account to see its own page: workload, requests and activity.">
         <CreateUserDialog departments={depts} />
       </PageHeader>
 
@@ -146,11 +146,13 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
             {rows.map((u) => (
               <TableRow key={u.id}>
                 <TableCell className="max-w-72 pl-4">
-                  <PersonCell
-                    name={u.id === me.id ? `${u.fullName} (you)` : u.fullName}
-                    email={u.email}
-                    sub={u.google ? "Google linked" : u.idNumber}
-                  />
+                  <Link href={`/admin/users/${u.id}`} className="block rounded-lg hover:[&_p:first-child]:text-brand-purple hover:[&_p:first-child]:underline">
+                    <PersonCell
+                      name={u.id === me.id ? `${u.fullName} (you)` : u.fullName}
+                      email={u.email}
+                      sub={u.google ? "Google linked" : u.idNumber}
+                    />
+                  </Link>
                 </TableCell>
                 <TableCell className="hidden max-w-56 truncate md:table-cell">{u.department ?? "—"}</TableCell>
                 <TableCell>

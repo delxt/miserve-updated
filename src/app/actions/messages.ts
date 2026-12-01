@@ -5,6 +5,7 @@ import { db, schema } from "@/db";
 import { getCurrentUser } from "@/lib/auth";
 import { markRead, unreadOn } from "@/lib/messages";
 import { isStaff } from "@/lib/workflow";
+import { markTicketNotificationsRead } from "@/lib/notifications";
 
 /** Returns true when there were unread replies (so the menu badge should refresh). */
 export async function markTicketRead(code: string) {
@@ -14,5 +15,6 @@ export async function markTicketRead(code: string) {
   if (!t) return false;
   const had = await unreadOn(user.id, t.id);
   await markRead(user.id, t.id);
+  await markTicketNotificationsRead(user.id, t.id);
   return had > 0;
 }

@@ -1,8 +1,8 @@
 "use client";
 
 import { useActionState, useRef, useState } from "react";
-import { StarIcon } from "lucide-react";
-import { addComment, assignTicket, changeStatus, rateTicket, setPriority, updateAction } from "@/app/actions/tickets";
+import { HandIcon, StarIcon } from "lucide-react";
+import { addComment, assignTicket, changeStatus, rateTicket, setPriority, takeTicket, updateAction } from "@/app/actions/tickets";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { ACTIONS } from "@/lib/request-types";
 import { SubmitButton, useActionToast, withToast } from "@/components/form-bits";
@@ -157,24 +157,28 @@ export function AssignForm({
   current: string | null;
   me: string;
   isAdmin: boolean;
-  staff: { id: string; fullName: string; role: string }[];
+  staff: { id: string; fullName: string; role: string; open?: number }[];
 }) {
   const [, action] = useActionState(withToast(assignTicket), undefined);
+  const [, take] = useActionState(withToast(takeTicket), undefined);
+
+  const takeButton = !current && (
+    <form action={take}>
+      <input type="hidden" name="code" value={code} />
+      <SubmitButton variant="gold" className="w-full" pendingText="Taking…">
+        <HandIcon aria-hidden /> Take this request
+      </SubmitButton>
+    </form>
+  );
 
   if (!isAdmin) {
     if (current === me) return <p className="text-sm text-muted-foreground">This request is assigned to you.</p>;
-    return (
-      <form action={action}>
-        <input type="hidden" name="code" value={code} />
-        <input type="hidden" name="assigneeId" value={me} />
-        <SubmitButton variant="secondary" className="w-full" pendingText="Assigning…">
-          Assign to me
-        </SubmitButton>
-      </form>
-    );
+    return takeButton;
   }
 
   return (
+    <div className="flex flex-col gap-3">
+      {takeButton}
     <form action={action} className="flex flex-col gap-2">
       <input type="hidden" name="code" value={code} />
       <Label htmlFor="assigneeId">Technician</Label>
@@ -184,13 +188,17 @@ export function AssignForm({
         defaultValue={current ?? "none"}
         options={[
           { value: "none", label: "Unassigned" },
-          ...staff.map((s) => ({ value: s.id, label: s.id === me ? `${s.fullName} (me)` : s.fullName })),
+          ...staff.map((s) => ({
+            value: s.id,
+            label: `${s.id === me ? `${s.fullName} (me)` : s.fullName}${s.open !== undefined ? ` — ${s.open} open` : ""}`,
+          })),
         ]}
       />
       <SubmitButton variant="secondary" pendingText="Saving…">
         Save assignment
       </SubmitButton>
     </form>
+    </div>
   );
 }
 

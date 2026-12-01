@@ -10,6 +10,8 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { initials } from "@/lib/format";
 import { navBadges } from "@/lib/nav-badges";
+import { isStaff } from "@/lib/workflow";
+import { NotificationBell } from "@/components/notification-bell";
 
 const ROLE_LABEL = { requester: "Requester", technician: "MIS Technician", admin: "Administrator" } as const;
 
@@ -48,6 +50,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <Logo />
           </Link>
           <div className="ml-auto flex items-center gap-3">
+            {isStaff(user.role) && <NotificationBell />}
             <div className="hidden text-right sm:block">
               <p className="text-sm leading-tight font-semibold">{user.fullName}</p>
               <p className="text-xs text-muted-foreground">{ROLE_LABEL[user.role]}</p>

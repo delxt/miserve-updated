@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { randomInt } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { getCurrentUser, requireUser } from "@/lib/auth";
@@ -11,9 +11,11 @@ import type { ActionState } from "@/lib/action-state";
 import { checkTrackingKey, clientIp, rateLimit, trackingKey, trackingUrl } from "@/lib/guest";
 import { PUBLIC_LIMITS, pickFiles, saveFile } from "@/lib/uploads";
 import { ACTIONS, OTHERS } from "@/lib/request-types";
+import { markTicketNotificationsRead, notifyAssigned, notifyNewRequest } from "@/lib/notifications";
 import {
   PRIORITIES,
   STATUSES,
+  OPEN_STATUSES,
   STATUS_LABELS,
   canAssign,
   canComment,
@@ -209,6 +211,7 @@ export async function submitRequest(_: ActionState, form: FormData): Promise<Act
   if (!created) return { error: "Could not create a ticket number. Please try again." };
 
   await storeFiles(created.id, { userId: user?.id ?? null, name: user ? user.fullName : v.fullName }, files);
+  await notifyNewRequest(created.id, v.fullName, user?.id);
   revalidatePath("/requests");
   if (user) redirect(`/requests/${created.code}?created=1`);
   redirect(`${trackingUrl(created.code!, trackingKey(created))}&new=1`);
@@ -336,6 +339,7 @@ export async function assignTicket(_: ActionState, form: FormData): Promise<Acti
     fromStatus: t.status !== status ? t.status : null,
     toStatus: t.status !== status ? status : null,
   });
+  if (assigneeId && assigneeId !== user.id) await notifyAssigned(t.id, assigneeId, user.fullName);
   refresh(t.code);
   return { ok: assigneeId ? `Assigned to ${assigneeName}.` : "Unassigned." };
 }
@@ -427,4 +431,46 @@ export async function updateAction(_: ActionState, form: FormData): Promise<Acti
   });
   refresh(t.code);
   return { ok: "Action saved." };
+}
+
+/**
+ * "Take this request": any free MIS staff member claims an unassigned request. The
+ * update only succeeds while nobody owns it, so two people can't take it at once.
+ */
+export async function takeTicket(_: ActionState, form: FormData): Promise<ActionState> {
+  const user = await requireUser(["technician", "admin"]);
+  const code = String(form.get("code") ?? "");
+  const [t] = await db.select().from(tickets).where(eq(tickets.code, code)).limit(1);
+  if (!t) return { error: "Request not found." };
+  if (!(OPEN_STATUSES as readonly string[]).includes(t.status)) return { error: "This request is already finished." };
+  if (t.assignedToId === user.id) return { ok: "This request is already yours." };
+  const status = statusAfterAssign(t.status, user.id);
+  const taken = await db
+    .update(tickets)
+    .set({ assignedToId: user.id, status, updatedAt: new Date() })
+    .where(and(eq(tickets.id, t.id), isNull(tickets.assignedToId)))
+    .returning({ id: tickets.id });
+  if (!taken.length) {
+    const [owner] = await db
+      .select({ name: users.fullName })
+      .from(tickets)
+      .innerJoin(users, eq(tickets.assignedToId, users.id))
+      .where(eq(tickets.id, t.id))
+      .limit(1);
+    return { error: `${owner?.name ?? "Someone"} already took this request.` };
+  }
+  await db.insert(ticketEvents).values({
+    ticketId: t.id,
+    actorId: user.id,
+    actorName: user.fullName,
+    type: "assignment",
+    body: `${user.fullName} took this request`,
+    fromStatus: t.status !== status ? t.status : null,
+    toStatus: t.status !== status ? status : null,
+  });
+  await markTicketNotificationsRead(user.id, t.id);
+  refresh(t.code);
+  revalidatePath("/requests");
+  revalidatePath("/dashboard");
+  return { ok: `You took ${t.code}.` };
 }

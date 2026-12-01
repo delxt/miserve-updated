@@ -161,14 +161,6 @@ export function activeDepartments() {
     .orderBy(asc(departments.name));
 }
 
-export function staffUsers() {
-  return db
-    .select({ id: users.id, fullName: users.fullName, role: users.role })
-    .from(users)
-    .where(and(inArray(users.role, ["technician", "admin"]), eq(users.active, true)))
-    .orderBy(asc(users.fullName));
-}
-
 export async function statusCounts(user: CurrentUser, scope: TicketScope) {
   const rows = await db
     .select({ status: tickets.status, n: count() })

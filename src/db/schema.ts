@@ -405,6 +405,28 @@ export const ticketReads = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.ticketId] })],
 );
 
+export const notificationType = pgEnum("notification_type", ["new_request", "assigned"]);
+
+/** In-app notices for MIS staff (new requests, requests assigned to them). */
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: serial("id").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    ticketId: integer("ticket_id")
+      .notNull()
+      .references(() => tickets.id, { onDelete: "cascade" }),
+    type: notificationType("type").notNull(),
+    // Who caused it (the requester's name, or the admin who assigned it).
+    actorName: text("actor_name"),
+    readAt: ts("read_at"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("notifications_user_idx").on(t.userId, t.createdAt)],
+);
+
 export type User = typeof users.$inferSelect;
 export type Ticket = typeof tickets.$inferSelect;
 export type TicketStatus = (typeof ticketStatus.enumValues)[number];

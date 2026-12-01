@@ -3,7 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeftIcon, PrinterIcon, StarIcon } from "lucide-react";
 import { requireUser } from "@/lib/auth";
-import { getTicketByCode, getTicketTimeline, staffUsers } from "@/lib/queries";
+import { getTicketByCode, getTicketTimeline } from "@/lib/queries";
+import { staffWorkload } from "@/lib/notifications";
 import {
   allowedTransitions,
   canAssign,
@@ -40,7 +41,7 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/r
 
   const [{ events, files }, staffList] = await Promise.all([
     getTicketTimeline(t.id, staff),
-    staff ? staffUsers() : Promise.resolve([]),
+    staff ? staffWorkload() : Promise.resolve([]),
   ]);
   const moves = allowedTransitions(user, t);
   const showAssign = staff && canAssign(user, t, user.id);
@@ -117,7 +118,7 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/r
                     current={t.assignedToId}
                     me={user.id}
                     isAdmin={user.role === "admin"}
-                    staff={staffList}
+                    staff={staffList.map((s) => ({ id: s.id, fullName: s.name, role: s.role, open: s.open }))}
                   />
                 )}
                 {staff && <PriorityForm code={t.code!} current={t.priority} />}

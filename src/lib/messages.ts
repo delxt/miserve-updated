@@ -8,7 +8,12 @@ const actor = alias(users, "msg_actor");
 
 /** Replies from requesters (guests or requester accounts), never staff notes. */
 const fromRequester = and(eq(e.type, "comment"), eq(e.internal, false), or(isNull(e.actorId), eq(actor.role, "requester")));
-const unreadFor = gt(e.createdAt, sql`coalesce(${r.readAt}, 'epoch'::timestamptz)`);
+/**
+ * A requester reply is unread until the staff member opens the request. Replies from
+ * before their account existed never count, so new staff don't start with old mail.
+ */
+const unreadFor = (userId: string) =>
+  gt(e.createdAt, sql`coalesce(${r.readAt}, (select ${users.createdAt} from ${users} where ${users.id} = ${userId}))`);
 
 function base(userId: string) {
   return db
@@ -20,7 +25,7 @@ function base(userId: string) {
       status: t.status,
       lastAt: max(e.createdAt),
       total: count(e.id),
-      unread: sql<number>`count(*) filter (where ${unreadFor})`.mapWith(Number),
+      unread: sql<number>`count(*) filter (where ${unreadFor(userId)})`.mapWith(Number),
     })
     .from(e)
     .innerJoin(t, eq(e.ticketId, t.id))
@@ -53,7 +58,7 @@ export async function unreadCount(userId: string) {
     .from(e)
     .leftJoin(actor, eq(e.actorId, actor.id))
     .leftJoin(r, and(eq(r.ticketId, e.ticketId), eq(r.userId, userId)))
-    .where(and(fromRequester, unreadFor));
+    .where(and(fromRequester, unreadFor(userId)));
   return row?.n ?? 0;
 }
 
@@ -73,6 +78,6 @@ export async function unreadOn(userId: string, ticketId: number) {
     .from(e)
     .leftJoin(actor, eq(e.actorId, actor.id))
     .leftJoin(r, and(eq(r.ticketId, e.ticketId), eq(r.userId, userId)))
-    .where(and(eq(e.ticketId, ticketId), fromRequester, unreadFor));
+    .where(and(eq(e.ticketId, ticketId), fromRequester, unreadFor(userId)));
   return row?.n ?? 0;
 }
