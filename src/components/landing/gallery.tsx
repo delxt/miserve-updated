@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ChevronLeftIcon, ChevronRightIcon, ImagesIcon } from "lucide-react";
+import { CardSlider } from "@/components/landing/card-slider";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 type Album = {
@@ -20,12 +21,10 @@ export function Gallery({ albums }: { albums: Album[] }) {
 
   return (
     <>
-      {/* Bento grid: the newest album is the big tile; photos fill each tile with the title on top. */}
-      <div data-stagger className="grid auto-rows-[220px] gap-4 sm:grid-cols-2 lg:auto-rows-[200px] lg:grid-cols-4">
-        {albums.map((a, i) => {
+      {/* Three tiles across, sliding; each photo fills its tile with the title on top. */}
+      <CardSlider label="Training albums">
+        {albums.map((a) => {
           const cover = a.photos[0];
-          // The newest album is the big tile (unless there are exactly two, which sit side by side).
-          const big = i === 0 && albums.length !== 2;
           return (
             <button
               key={a.id}
@@ -35,7 +34,7 @@ export function Gallery({ albums }: { albums: Album[] }) {
                 setIndex(0);
               }}
               disabled={!a.photos.length}
-              className={`group relative overflow-hidden rounded-2xl bg-brand-midnight text-left shadow-[0_8px_30px_-12px_rgba(16,24,40,0.25)] ring-1 ring-black/[0.04] transition-[translate,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-xl focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-default disabled:hover:translate-y-0 ${big ? "sm:col-span-2 lg:row-span-2" : ""}`}
+              className={`group relative overflow-hidden rounded-2xl bg-brand-midnight text-left shadow-[0_8px_30px_-12px_rgba(16,24,40,0.25)] ring-1 ring-black/[0.04] transition-[translate,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-xl focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none aspect-[4/3] w-full disabled:cursor-default disabled:hover:translate-y-0`}
             >
               {cover ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -57,8 +56,8 @@ export function Gallery({ albums }: { albums: Album[] }) {
               </span>
               <span className="absolute inset-x-0 bottom-0 flex flex-col gap-1 p-4 text-white sm:p-5">
                 {a.heldOn && <span className="text-xs font-medium text-brand-gold">{a.heldOn}</span>}
-                <span className={`font-bold leading-snug ${big ? "text-xl sm:text-2xl" : "text-base"}`}>{a.title}</span>
-                {big && a.description && <span className="line-clamp-2 max-w-md text-sm text-white/80">{a.description}</span>}
+                <span className="text-lg leading-snug font-bold">{a.title}</span>
+                {a.description && <span className="line-clamp-2 text-sm text-white/80">{a.description}</span>}
                 {a.photos.length > 0 && (
                   <span className="mt-1 inline-flex w-fit translate-y-2 items-center gap-1 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold opacity-0 ring-1 ring-white/30 backdrop-blur transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100">
                     View photos →
@@ -68,7 +67,7 @@ export function Gallery({ albums }: { albums: Album[] }) {
             </button>
           );
         })}
-      </div>
+      </CardSlider>
 
       <Dialog open={open !== null} onOpenChange={(o) => !o && setOpen(null)}>
         <DialogContent className="max-w-3xl sm:max-w-3xl">

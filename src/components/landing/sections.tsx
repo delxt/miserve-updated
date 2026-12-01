@@ -7,6 +7,7 @@ import {
   UserCogIcon,
 } from "lucide-react";
 import { initials } from "@/lib/format";
+import { CardSlider } from "./card-slider";
 
 const CARD =
   "rounded-lg bg-card shadow-[0_8px_30px_-12px_rgba(16,24,40,0.12)] ring-1 ring-black/[0.04]";
@@ -90,42 +91,43 @@ export function Team({
     <section id="team" className="bg-card py-20">
       <div className="mx-auto max-w-6xl px-4">
         <SectionTitle eyebrow="Our team" title="The people behind MIServe" sub="Your requests go straight to them." />
-        <div data-stagger className="flex flex-wrap justify-center gap-5">
-          {members.map((m, i) => (
-            <div
-              key={m.id}
-              className={`${CARD} group relative flex w-full flex-col items-center overflow-hidden px-6 pb-7 text-center transition-[translate,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-[0_18px_44px_-16px_rgba(33,20,112,0.35)] sm:w-[calc(50%-10px)] lg:w-[calc(25%-15px)]`}
-            >
-              {/* Colored band with a soft pattern; the photo overlaps it. */}
-              <span
-                aria-hidden
-                className={`absolute inset-x-0 top-0 h-24 ${i % 2 ? "bg-linear-to-br from-brand-purple-400 to-brand-purple" : "bg-linear-to-br from-brand-purple to-brand-midnight"}`}
+        <CardSlider label="MIS team">
+          {members.map((m) => {
+            // "Director, Management Information System" → role "Director", unit below it.
+            const [role, ...rest] = m.position.split(",");
+            const unit = rest.join(",").trim();
+            return (
+              <article
+                key={m.id}
+                className={`${CARD} group relative flex w-full flex-col items-center overflow-hidden rounded-2xl px-6 pb-8 text-center transition-[translate,box-shadow] duration-300 hover:-translate-y-1.5 hover:shadow-[0_22px_48px_-18px_rgba(33,20,112,0.4)]`}
               >
-                <span className="absolute -top-6 -right-6 size-24 rounded-full bg-white/10 transition-transform duration-500 group-hover:scale-125" />
-                <span className="absolute top-8 -left-4 size-12 rounded-full bg-brand-gold/25" />
-              </span>
-              <span className="relative mt-10">
-                {m.photoPath ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={`/media/${m.photoPath}`}
-                    alt={m.name}
-                    className="size-24 rounded-full object-cover ring-4 ring-card transition-transform duration-300 group-hover:scale-105"
-                  />
-                ) : (
-                  <span
-                    aria-hidden
-                    className="flex size-24 items-center justify-center rounded-full bg-brand-purple-soft text-2xl font-bold text-brand-purple ring-4 ring-card"
-                  >
-                    {initials(m.name)}
-                  </span>
-                )}
-              </span>
-              <p className="mt-4 text-base font-bold text-foreground">{m.name}</p>
-              <p className="mt-2 rounded-full bg-brand-purple-soft px-3 py-1 text-xs font-semibold text-brand-purple">{m.position}</p>
-            </div>
-          ))}
-        </div>
+                {/* Band with a dotted pattern and a gold edge; the photo overlaps it. */}
+                <span aria-hidden className="absolute inset-x-0 top-0 h-28 overflow-hidden bg-linear-to-br from-brand-purple via-brand-purple to-brand-midnight">
+                  <span className="absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.18)_1px,transparent_1px)] [background-size:14px_14px]" />
+                  <span className="absolute -top-10 -right-10 size-32 rounded-full bg-brand-purple-400/40 transition-transform duration-500 group-hover:scale-125" />
+                  <span className="absolute inset-x-0 bottom-0 h-1 bg-brand-gold" />
+                </span>
+                <span className="relative mt-12 rounded-full bg-linear-to-br from-brand-gold to-brand-purple-400 p-1 shadow-lg transition-transform duration-300 group-hover:scale-105">
+                  {m.photoPath ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={`/media/${m.photoPath}`} alt={m.name} className="size-28 rounded-full object-cover ring-4 ring-card" />
+                  ) : (
+                    <span
+                      aria-hidden
+                      className="flex size-28 items-center justify-center rounded-full bg-brand-purple-soft text-3xl font-bold text-brand-purple ring-4 ring-card"
+                    >
+                      {initials(m.name)}
+                    </span>
+                  )}
+                </span>
+                <h3 className="mt-5 text-lg font-extrabold text-foreground">{m.name}</h3>
+                <p className="mt-1 text-sm font-bold tracking-wide text-brand-purple-400 uppercase">{role.trim()}</p>
+                {unit && <p className="mt-1 text-sm text-muted-foreground">{unit}</p>}
+                <span aria-hidden className="absolute bottom-0 left-1/2 h-1 w-0 -translate-x-1/2 rounded-full bg-brand-gold transition-all duration-300 group-hover:w-2/3" />
+              </article>
+            );
+          })}
+        </CardSlider>
       </div>
     </section>
   );
