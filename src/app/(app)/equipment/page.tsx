@@ -4,6 +4,7 @@ import { asc, count, desc, eq, sql } from "drizzle-orm";
 import {
   BoxesIcon,
   CheckCircle2Icon,
+  ClipboardListIcon,
   DownloadIcon,
   HistoryIcon,
   PackageIcon,
@@ -39,7 +40,7 @@ export default async function InventoryPage({ searchParams }: PageProps<"/equipm
   const office = Number(one(sp.office)) || 0;
   const { equipment, departments } = schema;
 
-  const [rows, offices, people, [stats], types] = await Promise.all([
+  const [rows, offices, people, [stats], types, [toReview]] = await Promise.all([
     db
       .select({ item: equipment, office: departments.name })
       .from(equipment)
@@ -59,6 +60,10 @@ export default async function InventoryPage({ searchParams }: PageProps<"/equipm
       })
       .from(equipment),
     db.select({ type: equipment.type, n: count() }).from(equipment).groupBy(equipment.type).orderBy(desc(count())),
+    db
+      .select({ n: count() })
+      .from(schema.inventorySubmissionItems)
+      .where(eq(schema.inventorySubmissionItems.status, "pending")),
   ]);
   const exportQs = new URLSearchParams({ q, type, status, office: office ? String(office) : "" }).toString();
   const link = (t: string) => {
@@ -75,6 +80,14 @@ export default async function InventoryPage({ searchParams }: PageProps<"/equipm
   return (
     <>
       <PageHeader title="Inventory" description="Every ICT item the MIS office tracks: where it is, who holds it, and its repairs.">
+        <Button variant="outline" asChild>
+          <Link href="/equipment/forms">
+            <ClipboardListIcon aria-hidden /> Office forms
+            {toReview.n > 0 && (
+              <span className="rounded-full bg-brand-gold px-1.5 text-xs font-bold text-brand-midnight">{toReview.n} new</span>
+            )}
+          </Link>
+        </Button>
         <Button variant="outline" asChild>
           <Link href="/equipment/repairs">
             <HistoryIcon aria-hidden /> Repair history

@@ -436,6 +436,62 @@ export const notifications = pgTable(
   (t) => [index("notifications_user_idx").on(t.userId, t.createdAt)],
 );
 
+// ---- Inventory forms: offices list the ICT items they hold (public link) ----
+
+/** One inventory round (e.g. "Inventory 2026"), sent to every office as a public link. */
+export const inventoryForms = pgTable("inventory_forms", {
+  id: serial("id").primaryKey(),
+  title: text("title").notNull(),
+  instructions: text("instructions"),
+  // Secret part of the public link; switching the form off closes it.
+  token: text("token").notNull().unique(),
+  active: boolean("active").notNull().default(true),
+  createdById: uuid("created_by_id").references(() => users.id),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+export const inventorySubmissions = pgTable(
+  "inventory_submissions",
+  {
+    id: serial("id").primaryKey(),
+    formId: integer("form_id")
+      .notNull()
+      .references(() => inventoryForms.id, { onDelete: "cascade" }),
+    departmentId: integer("department_id").references(() => departments.id, { onDelete: "set null" }),
+    submitterName: text("submitter_name").notNull(),
+    submitterEmail: text("submitter_email"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("inventory_submissions_form_idx").on(t.formId)],
+);
+
+export const submissionItemStatus = pgEnum("submission_item_status", ["pending", "added", "updated", "rejected"]);
+
+export const inventorySubmissionItems = pgTable(
+  "inventory_submission_items",
+  {
+    id: serial("id").primaryKey(),
+    submissionId: integer("submission_id")
+      .notNull()
+      .references(() => inventorySubmissions.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    type: text("type").notNull(),
+    serialNo: text("serial_no"),
+    propertyNo: text("property_no"),
+    holderName: text("holder_name"),
+    location: text("location"),
+    // serviceable | needs_repair | unserviceable
+    condition: text("condition").notNull().default("serviceable"),
+    notes: text("notes"),
+    photoPath: text("photo_path"),
+    status: submissionItemStatus("status").notNull().default("pending"),
+    equipmentId: integer("equipment_id").references(() => equipment.id, { onDelete: "set null" }),
+    reviewedById: uuid("reviewed_by_id").references(() => users.id),
+    reviewedAt: ts("reviewed_at"),
+  },
+  (t) => [index("inventory_submission_items_sub_idx").on(t.submissionId)],
+);
+
 export type User = typeof users.$inferSelect;
 export type Ticket = typeof tickets.$inferSelect;
 export type TicketStatus = (typeof ticketStatus.enumValues)[number];

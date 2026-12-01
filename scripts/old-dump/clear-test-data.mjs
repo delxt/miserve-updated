@@ -36,6 +36,7 @@ await client.query(`delete from equipment_repairs where equipment_id = any($1::i
 ]);
 await client.query(`delete from equipment where id = any($1::int[])`, [equipment.map((e) => e.id)]);
 await client.query(`delete from ict_checklists where id = any($1::int[])`, [checklists.map((c) => c.id)]);
+await client.query(`delete from inventory_forms where title like 'E2E%'`);
 await client.query(`delete from sessions where user_id = any($1::uuid[])`, [testUsers.map((u) => u.id)]);
 await client.query(`delete from users where id = any($1::uuid[])`, [testUsers.map((u) => u.id)]);
 await client.query("commit");
