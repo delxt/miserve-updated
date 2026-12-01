@@ -45,3 +45,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 /.next-*/
+
+# production deploy: which build folder is live (scripts/deploy.sh)
+/.active-dist
