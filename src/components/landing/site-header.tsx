@@ -1,15 +1,14 @@
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
 import { Seal } from "./seal";
 
 const NAV = [
-  { href: "/#request", label: "Request" },
   { href: "/#services", label: "Services" },
   { href: "/track", label: "Track a ticket" },
+  { href: "/#team", label: "Team" },
   { href: "/#faq", label: "FAQs" },
 ];
 
-export function SiteHeader({ signedIn }: { signedIn: boolean }) {
+export function SiteHeader({ user }: { user: { fullName: string; staff: boolean } | null }) {
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-card/90 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4">
@@ -25,14 +24,29 @@ export function SiteHeader({ signedIn }: { signedIn: boolean }) {
             <Link
               key={n.href}
               href={n.href}
-              className="hidden rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:inline"
+              className="hidden rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground lg:inline"
             >
               {n.label}
             </Link>
           ))}
-          <Button asChild size="sm" variant={signedIn ? "default" : "outline"} className="h-10 px-4 text-sm">
-            <Link href={signedIn ? "/dashboard" : "/login"}>{signedIn ? "Dashboard" : "Staff sign in"}</Link>
-          </Button>
+          {user ? (
+            <Link
+              href={user.staff ? "/dashboard" : "/requests?scope=mine"}
+              className="rounded-lg px-3 py-2 text-sm font-semibold text-foreground hover:text-brand-purple"
+            >
+              {user.staff ? "Dashboard" : "My requests"}
+            </Link>
+          ) : (
+            <Link href="/login" className="rounded-lg px-3 py-2 text-sm font-semibold text-foreground hover:text-brand-purple">
+              Sign in
+            </Link>
+          )}
+          <Link
+            href="/#request"
+            className="inline-flex h-10 items-center rounded-lg bg-brand-gold px-4 text-sm font-semibold text-brand-midnight shadow-sm transition-all duration-150 hover:-translate-y-0.5 hover:bg-brand-gold-hover hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none active:scale-[0.97]"
+          >
+            Send a request
+          </Link>
         </nav>
       </div>
     </header>

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { MailIcon } from "lucide-react";
+import { Seal } from "./seal";
 
 function FacebookIcon({ className }: { className?: string }) {
   return (
@@ -17,11 +18,13 @@ export function SiteFooter({ settings }: { settings: SiteSettings }) {
       <div className="mx-auto max-w-6xl px-4 py-12">
         <div className="grid gap-10 sm:grid-cols-3">
           <div>
-            <p className="text-xl font-extrabold text-white">MIServe</p>
-            <p className="mt-2 text-sm text-white/60">
-              {settings.officeName}
-              <br />
-              {settings.campusName}
+            <div className="flex items-center gap-2.5">
+              <Seal size={36} />
+              <p className="text-xl font-extrabold text-white">MIServe</p>
+            </div>
+            <p className="mt-3 max-w-xs text-sm leading-relaxed text-white/60">
+              IT support requests for students, faculty and staff of BISU Candijay. {settings.officeName},{" "}
+              {settings.campusName}.
             </p>
           </div>
           <div>
@@ -49,7 +52,7 @@ export function SiteFooter({ settings }: { settings: SiteSettings }) {
               </li>
               <li>
                 <Link href="/login" className="hover:text-white">
-                  Staff sign in
+                  Sign in
                 </Link>
               </li>
             </ul>
@@ -92,9 +95,18 @@ export function SiteFooter({ settings }: { settings: SiteSettings }) {
           </p>
         </div>
 
-        <div className="mt-8 border-t border-white/10 pt-6 text-xs text-white/60">
-          <p>© {year} MIServe | BISU Candijay</p>
-          <p className="mt-1">Developed by: MIS Team BISU Candijay</p>
+        <div className="mt-8 flex flex-col gap-2 border-t border-white/10 pt-6 text-xs text-white/60 sm:flex-row sm:items-center sm:justify-between">
+          <p>
+            © {year} MIServe · BISU Candijay. Developed by the MIS Team.
+          </p>
+          <nav aria-label="Footer" className="flex gap-4">
+            <Link href="/privacy" className="hover:text-white">
+              Privacy Notice
+            </Link>
+            <Link href="/track" className="hover:text-white">
+              Track a ticket
+            </Link>
+          </nav>
         </div>
       </div>
     </footer>

@@ -171,7 +171,8 @@ export async function submitRequest(_: ActionState, form: FormData): Promise<Act
             code: ticketNumber(now, randomInt(10000)),
             requesterId: user && user.role === "requester" ? user.id : null,
             requesterName: v.fullName,
-            requesterEmail: v.email,
+            // A signed-in requester always files under their own (Google-verified) email.
+            requesterEmail: user?.role === "requester" ? user.email : v.email,
             requesterPhone: v.phone,
             requesterType: v.requesterType,
             requesterIdNumber: v.idNumber,

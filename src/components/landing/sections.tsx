@@ -1,6 +1,5 @@
 import {
   AppWindowIcon,
-  MailIcon,
   MonitorIcon,
   NetworkIcon,
   PresentationIcon,
@@ -117,30 +116,6 @@ export function Team({
             </div>
           ))}
         </div>
-      </div>
-    </section>
-  );
-}
-
-export function Assistance({ email }: { email: string }) {
-  return (
-    <section className="px-4 pb-20">
-      <div
-        data-reveal
-        className="relative mx-auto flex max-w-3xl flex-col items-center gap-3 overflow-hidden rounded-2xl bg-linear-to-br from-brand-purple via-brand-purple-500 to-brand-purple-400 px-6 py-10 text-center text-white"
-      >
-        <span aria-hidden className="brand-float-a absolute -top-20 -right-16 h-56 w-56 rounded-full bg-white/10" />
-        <span className="relative flex size-12 items-center justify-center rounded-full bg-white/15">
-          <MailIcon className="size-5" aria-hidden />
-        </span>
-        <h2 className="relative text-2xl font-extrabold">Need help right away?</h2>
-        <p className="relative text-white/90">
-          Email the MIS office at{" "}
-          <a href={`mailto:${email}`} className="font-semibold underline underline-offset-4">
-            {email}
-          </a>
-          .
-        </p>
       </div>
     </section>
   );

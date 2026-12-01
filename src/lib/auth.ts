@@ -23,7 +23,9 @@ export async function hashPassword(password: string) {
   return bcrypt.hash(password, 10);
 }
 
+/** Accounts made through Google sign-in have no password hash; they never match. */
 export async function verifyPassword(password: string, hash: string) {
+  if (!hash.startsWith("$2")) return false;
   return bcrypt.compare(password, hash);
 }
 

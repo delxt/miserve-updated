@@ -73,6 +73,7 @@ export function RequestForm({
   maxFiles,
   maxMb,
   onBehalf,
+  me,
 }: {
   categories: TypeCategory[];
   departments: Opt[];
@@ -80,6 +81,15 @@ export function RequestForm({
   maxMb: number;
   /** Signed-in MIS staff filing for a walk-in or caller. */
   onBehalf?: boolean;
+  /** A requester signed in with Google: their details are filled in and the email is fixed. */
+  me?: {
+    fullName: string;
+    email: string;
+    phone: string | null;
+    idNumber: string | null;
+    departmentId: number | null;
+    requesterType: "student" | "faculty" | "staff" | null;
+  } | null;
 }) {
   const [state, action, pending] = useActionState(submitRequest, undefined);
   const [files, setFiles] = useState<File[]>([]);
@@ -118,19 +128,35 @@ export function RequestForm({
         hint={onBehalf ? "Who is asking for help." : "So we know who to help and how to reach you."}
       >
         <Field label="Full name" htmlFor="fullName" className="sm:col-span-2">
-          <Input id="fullName" name="fullName" autoComplete={onBehalf ? "off" : "name"} required maxLength={120} />
+          <Input id="fullName" name="fullName" autoComplete={onBehalf ? "off" : "name"} required maxLength={120} defaultValue={me?.fullName} />
         </Field>
         <Field label="Email" htmlFor="email">
-          <Input id="email" name="email" type="email" autoComplete={onBehalf ? "off" : "email"} required />
+          <Input
+            id="email"
+            name="email"
+            type="email"
+            autoComplete={onBehalf ? "off" : "email"}
+            required
+            defaultValue={me?.email}
+            readOnly={!!me}
+            aria-describedby={me ? "email-note" : undefined}
+            className={me ? "bg-muted text-muted-foreground" : undefined}
+          />
+          {me && (
+            <span id="email-note" className="text-xs text-muted-foreground">
+              Your BISU account. Replies go here.
+            </span>
+          )}
         </Field>
         <Field label="Contact number" htmlFor="phone" optional>
-          <Input id="phone" name="phone" type="tel" autoComplete={onBehalf ? "off" : "tel"} maxLength={30} placeholder="09XX XXX XXXX" />
+          <Input id="phone" name="phone" type="tel" autoComplete={onBehalf ? "off" : "tel"} maxLength={30} placeholder="09XX XXX XXXX" defaultValue={me?.phone ?? undefined} />
         </Field>
         <div className="flex flex-col gap-1.5 sm:col-span-2">
           <Label id="requesterType-label" className="text-sm font-medium">{onBehalf ? "They are a" : "I am a"}</Label>
           <RadioGroup
             name="requesterType"
             required
+            defaultValue={me?.requesterType ?? undefined}
             aria-labelledby="requesterType-label"
             className="grid grid-cols-3 gap-2"
           >
@@ -147,13 +173,14 @@ export function RequestForm({
           </RadioGroup>
         </div>
         <Field label="ID number" htmlFor="idNumber" optional>
-          <Input id="idNumber" name="idNumber" maxLength={40} />
+          <Input id="idNumber" name="idNumber" maxLength={40} defaultValue={me?.idNumber ?? undefined} />
         </Field>
         <Field label="Office / department" htmlFor="departmentId">
           <FormSelect
             id="departmentId"
             name="departmentId"
             required
+            defaultValue={me?.departmentId ? String(me.departmentId) : undefined}
             options={departments.map((d) => ({ value: String(d.id), label: d.name }))}
           />
         </Field>

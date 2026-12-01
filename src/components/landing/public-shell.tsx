@@ -1,5 +1,6 @@
 import { getCurrentUser } from "@/lib/auth";
 import { getSettings } from "@/lib/public-content";
+import { isStaff } from "@/lib/workflow";
 import { SiteFooter } from "./site-footer";
 import { SiteHeader } from "./site-header";
 
@@ -8,7 +9,7 @@ export async function PublicShell({ children }: { children: React.ReactNode }) {
   const [user, settings] = await Promise.all([getCurrentUser(), getSettings()]);
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <SiteHeader signedIn={!!user} />
+      <SiteHeader user={user ? { fullName: user.fullName, staff: isStaff(user.role) } : null} />
       <main className="flex-1">{children}</main>
       <SiteFooter settings={settings} />
     </div>
