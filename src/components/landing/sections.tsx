@@ -90,29 +90,39 @@ export function Team({
     <section id="team" className="bg-card py-20">
       <div className="mx-auto max-w-6xl px-4">
         <SectionTitle eyebrow="Our team" title="The people behind MIServe" sub="Your requests go straight to them." />
-        <div data-stagger className="flex flex-wrap justify-center gap-4">
-          {members.map((m) => (
+        <div data-stagger className="flex flex-wrap justify-center gap-5">
+          {members.map((m, i) => (
             <div
               key={m.id}
-              className={`${CARD} flex w-full flex-col items-center p-6 text-center sm:w-[calc(50%-8px)] lg:w-[calc(33.333%-11px)]`}
+              className={`${CARD} group relative flex w-full flex-col items-center overflow-hidden px-6 pb-7 text-center transition-[translate,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-[0_18px_44px_-16px_rgba(33,20,112,0.35)] sm:w-[calc(50%-10px)] lg:w-[calc(25%-15px)]`}
             >
-              {m.photoPath ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={`/media/${m.photoPath}`}
-                  alt={m.name}
-                  className="size-20 rounded-full object-cover ring-4 ring-brand-purple-soft"
-                />
-              ) : (
-                <span
-                  aria-hidden
-                  className="flex size-20 items-center justify-center rounded-full bg-brand-purple-soft text-xl font-bold text-brand-purple"
-                >
-                  {initials(m.name)}
-                </span>
-              )}
+              {/* Colored band with a soft pattern; the photo overlaps it. */}
+              <span
+                aria-hidden
+                className={`absolute inset-x-0 top-0 h-24 ${i % 2 ? "bg-linear-to-br from-brand-purple-400 to-brand-purple" : "bg-linear-to-br from-brand-purple to-brand-midnight"}`}
+              >
+                <span className="absolute -top-6 -right-6 size-24 rounded-full bg-white/10 transition-transform duration-500 group-hover:scale-125" />
+                <span className="absolute top-8 -left-4 size-12 rounded-full bg-brand-gold/25" />
+              </span>
+              <span className="relative mt-10">
+                {m.photoPath ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={`/media/${m.photoPath}`}
+                    alt={m.name}
+                    className="size-24 rounded-full object-cover ring-4 ring-card transition-transform duration-300 group-hover:scale-105"
+                  />
+                ) : (
+                  <span
+                    aria-hidden
+                    className="flex size-24 items-center justify-center rounded-full bg-brand-purple-soft text-2xl font-bold text-brand-purple ring-4 ring-card"
+                  >
+                    {initials(m.name)}
+                  </span>
+                )}
+              </span>
               <p className="mt-4 text-base font-bold text-foreground">{m.name}</p>
-              <p className="mt-0.5 text-sm text-muted-foreground">{m.position}</p>
+              <p className="mt-2 rounded-full bg-brand-purple-soft px-3 py-1 text-xs font-semibold text-brand-purple">{m.position}</p>
             </div>
           ))}
         </div>

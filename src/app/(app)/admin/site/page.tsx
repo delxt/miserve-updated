@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { AlbumForm, FaqForm, PhotoThumb, SettingsForm, TeamForm } from "./site-forms";
+import { LandingColorsForm } from "./landing-colors-form";
 
 export const metadata: Metadata = { title: "Landing page" };
 
@@ -41,6 +42,16 @@ export default async function SiteContentPage() {
           </CardHeader>
           <CardContent>
             <SettingsForm settings={settings} />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Colors</CardTitle>
+            <CardDescription>The top navigation bar and the main buttons on the public pages. Text color adjusts so it stays readable.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <LandingColorsForm navColor={settings.navColor} buttonColor={settings.buttonColor} />
           </CardContent>
         </Card>
 

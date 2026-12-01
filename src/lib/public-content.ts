@@ -11,6 +11,9 @@ export const DEFAULT_SETTINGS = {
   facebookUrl: "",
   officeName: "Office of the Management Information System",
   campusName: "BISU Candijay Campus",
+  // Public site colors ("" = default). Hex like #211470; see landing-theme.ts.
+  navColor: "",
+  buttonColor: "",
 } as const;
 export type SiteSettings = { -readonly [K in keyof typeof DEFAULT_SETTINGS]: string };
 

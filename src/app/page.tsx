@@ -5,6 +5,7 @@ import { activeCategories, activeDepartments, requesterFormProfile } from "@/lib
 import { activeFaqs, activeTeam, galleryWithPhotos, getSettings, landingStats } from "@/lib/public-content";
 import { PUBLIC_LIMITS } from "@/lib/uploads";
 import { isStaff } from "@/lib/workflow";
+import { landingVars } from "@/lib/landing-theme";
 import { GoogleButton } from "@/components/google-button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Faq } from "@/components/landing/faq";
@@ -33,7 +34,7 @@ export default async function Home() {
   const me = user && !staff ? await requesterFormProfile(user.id) : null;
 
   return (
-    <div className="flex min-h-screen flex-col bg-background">
+    <div className="lp-theme flex min-h-screen flex-col bg-background" style={landingVars(settings)}>
       <noscript>
         <style>{`.hero-item,.hero-word{opacity:1!important;transform:none!important}`}</style>
       </noscript>

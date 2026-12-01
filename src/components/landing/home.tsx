@@ -1,12 +1,13 @@
 import Link from "next/link";
-import { ArrowRightIcon, CheckIcon, MailIcon, SearchIcon, TicketIcon } from "lucide-react";
+import { ArrowRightIcon, CheckCircle2Icon, CheckIcon, MailIcon, UsersIcon } from "lucide-react";
 import { GoogleButton } from "@/components/google-button";
 
-// Landing layout: a light hero (headline, track box, three steps) and a dark call-to-action banner.
+// Landing layout: a light hero (headline, three steps, two counting numbers) and a dark call-to-action banner.
 
 const CARD = "rounded-xl bg-card shadow-[0_8px_30px_-12px_rgba(16,24,40,0.12)] ring-1 ring-black/[0.04]";
-const BTN_GOLD =
-  "inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-brand-gold px-6 text-base font-semibold text-brand-midnight shadow-sm transition-all duration-150 hover:-translate-y-0.5 hover:bg-brand-gold-hover hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none active:scale-[0.97]";
+// lp-btn: color set by an admin (Admin → Landing page); gold by default.
+const BTN_MAIN =
+  "lp-btn inline-flex h-12 items-center justify-center gap-2 rounded-lg px-6 text-base font-semibold shadow-sm transition-all duration-150 hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none active:scale-[0.97]";
 const BTN_LIGHT =
   "inline-flex h-12 items-center justify-center gap-2 rounded-lg border border-border bg-card px-6 text-base font-semibold text-foreground transition-all duration-150 hover:-translate-y-0.5 hover:border-brand-purple-300 hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none active:scale-[0.97]";
 
@@ -30,9 +31,6 @@ export function Hero({ stats, signedIn, domain }: { stats: Stats; signedIn: bool
       <span aria-hidden data-float className="pointer-events-none absolute top-1/3 -right-20 size-64 rounded-full bg-brand-gold-soft blur-2xl" />
       <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-4 pt-14 pb-16 sm:pt-20 lg:grid-cols-[1.2fr_1fr] lg:pt-24">
         <div data-hero className="flex flex-col gap-6">
-          <span className="hero-item inline-flex w-fit items-center gap-1.5 rounded-full bg-brand-purple-soft px-3 py-1 text-xs font-semibold text-brand-purple">
-            BISU Candijay · Management Information System Office
-          </span>
           <h1 className="text-[2.4rem] leading-[1.08] font-extrabold tracking-tight text-foreground sm:text-5xl lg:text-[3.4rem]">
             {words("Something not working?")}{" "}
             <span className="text-brand-purple-400">{words("Tell us. We'll fix it.")}</span>
@@ -42,7 +40,7 @@ export function Hero({ stats, signedIn, domain }: { stats: Stats; signedIn: bool
             faculty and staff of BISU Candijay.
           </p>
           <div className="hero-item flex flex-wrap items-center gap-3">
-            <a href="#request" className={BTN_GOLD}>
+            <a href="#request" className={BTN_MAIN}>
               Send a request <ArrowRightIcon className="size-4" aria-hidden />
             </a>
             {signedIn ? (
@@ -66,60 +64,28 @@ export function Hero({ stats, signedIn, domain }: { stats: Stats; signedIn: bool
           </p>
         </div>
 
-        <div className="hero-item">
-          <div className={`${CARD} relative overflow-hidden p-6 sm:p-7`}>
-            <span aria-hidden className="absolute -top-16 -right-16 size-44 rounded-full bg-brand-purple-soft" />
-            <div className="relative flex items-center gap-3">
-              <span className="flex size-11 items-center justify-center rounded-lg bg-brand-midnight text-white">
-                <TicketIcon className="size-5" aria-hidden />
+        <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 lg:pl-10">
+          {[
+            { icon: CheckCircle2Icon, value: stats.resolved, label: "requests resolved", tone: "bg-brand-purple text-white" },
+            { icon: UsersIcon, value: people, label: "students, faculty and staff helped", tone: "bg-brand-gold text-brand-midnight" },
+          ].map((c, i) => (
+            <div
+              key={c.label}
+              className={`hero-item ${CARD} relative flex items-center gap-5 overflow-hidden p-6 sm:p-7 ${i === 1 ? "lg:ml-12" : "lg:mr-12"}`}
+            >
+              <span aria-hidden className="absolute -right-10 -bottom-10 size-32 rounded-full bg-brand-purple-soft/70" />
+              <span className={`relative flex size-14 shrink-0 items-center justify-center rounded-2xl ${c.tone}`}>
+                <c.icon className="size-7" aria-hidden />
               </span>
-              <div>
-                <h2 className="text-lg font-bold text-foreground">Track your ticket</h2>
-                <p className="text-sm text-muted-foreground">Type the number you got when you sent it.</p>
+              <div className="relative flex flex-col">
+                <dt className="order-2 text-sm text-muted-foreground">{c.label}</dt>
+                <dd className="order-1 text-4xl font-extrabold tracking-tight text-brand-purple sm:text-5xl" data-count={c.value}>
+                  {c.value.toLocaleString("en-PH")}
+                </dd>
               </div>
             </div>
-            <form action="/track" method="get" role="search" className="relative mt-5 flex gap-2">
-              <label htmlFor="ticket-search" className="sr-only">
-                Ticket number
-              </label>
-              <div className="relative min-w-0 flex-1">
-                <SearchIcon
-                  className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
-                  aria-hidden
-                />
-                <input
-                  id="ticket-search"
-                  name="no"
-                  required
-                  inputMode="numeric"
-                  autoComplete="off"
-                  placeholder="e.g. 03032026-7755"
-                  className="h-11 w-full rounded-lg border border-transparent bg-muted pr-3 pl-10 text-base text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-brand-purple/50 focus-visible:bg-card focus-visible:ring-3 focus-visible:ring-ring/30 md:text-sm"
-                />
-              </div>
-              <button
-                type="submit"
-                className="h-11 shrink-0 rounded-lg bg-brand-midnight px-5 text-sm font-semibold text-white transition-all duration-150 hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none active:scale-[0.97]"
-              >
-                Check
-              </button>
-            </form>
-            <dl className="relative mt-6 grid grid-cols-2 gap-3">
-              <div className="flex flex-col rounded-lg bg-muted/70 p-4">
-                <dt className="order-2 text-sm text-muted-foreground">requests resolved</dt>
-                <dd className="order-1 text-3xl font-extrabold text-brand-purple" data-count={stats.resolved}>
-                  {stats.resolved.toLocaleString("en-PH")}
-                </dd>
-              </div>
-              <div className="flex flex-col rounded-lg bg-muted/70 p-4">
-                <dt className="order-2 text-sm text-muted-foreground">students, faculty and staff helped</dt>
-                <dd className="order-1 text-3xl font-extrabold text-brand-purple" data-count={people}>
-                  {people.toLocaleString("en-PH")}
-                </dd>
-              </div>
-            </dl>
-          </div>
-        </div>
+          ))}
+        </dl>
       </div>
 
     </section>
@@ -144,7 +110,7 @@ export function CtaBanner({ email }: { email: string }) {
           .
         </p>
         <div className="relative mt-2 flex flex-wrap justify-center gap-3">
-          <a href="#request" className={BTN_GOLD}>
+          <a href="#request" className={BTN_MAIN}>
             Send a request <ArrowRightIcon className="size-4" aria-hidden />
           </a>
           <a

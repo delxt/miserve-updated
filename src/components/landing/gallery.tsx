@@ -20,9 +20,12 @@ export function Gallery({ albums }: { albums: Album[] }) {
 
   return (
     <>
-      <div data-stagger className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        {albums.map((a) => {
+      {/* Bento grid: the newest album is the big tile; photos fill each tile with the title on top. */}
+      <div data-stagger className="grid auto-rows-[220px] gap-4 sm:grid-cols-2 lg:auto-rows-[200px] lg:grid-cols-4">
+        {albums.map((a, i) => {
           const cover = a.photos[0];
+          // The newest album is the big tile (unless there are exactly two, which sit side by side).
+          const big = i === 0 && albums.length !== 2;
           return (
             <button
               key={a.id}
@@ -32,30 +35,36 @@ export function Gallery({ albums }: { albums: Album[] }) {
                 setIndex(0);
               }}
               disabled={!a.photos.length}
-              className="group overflow-hidden rounded-lg bg-card text-left shadow-[0_8px_30px_-12px_rgba(16,24,40,0.12)] ring-1 ring-black/[0.04] transition-[translate,box-shadow,border-color] duration-300 hover:-translate-y-1 hover:shadow-lg focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-default disabled:hover:translate-y-0"
+              className={`group relative overflow-hidden rounded-2xl bg-brand-midnight text-left shadow-[0_8px_30px_-12px_rgba(16,24,40,0.25)] ring-1 ring-black/[0.04] transition-[translate,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-xl focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-default disabled:hover:translate-y-0 ${big ? "sm:col-span-2 lg:row-span-2" : ""}`}
             >
-              <div className="relative aspect-[4/3] overflow-hidden bg-brand-purple-soft">
-                {cover ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={`/media/${cover.path}`}
-                    alt=""
-                    className="size-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  />
-                ) : (
-                  <div className="flex size-full flex-col items-center justify-center gap-2 text-brand-purple-400">
-                    <ImagesIcon className="size-8" aria-hidden />
-                    <span className="text-xs">Photos coming soon</span>
-                  </div>
+              {cover ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={`/media/${cover.path}`}
+                  alt=""
+                  loading="lazy"
+                  className="absolute inset-0 size-full object-cover transition-transform duration-700 group-hover:scale-110"
+                />
+              ) : (
+                <div className="absolute inset-0 flex flex-col items-center gap-2 bg-linear-to-br from-brand-purple to-brand-purple-400 pt-[18%] text-white/80">
+                  <ImagesIcon className="size-8" aria-hidden />
+                  <span className="text-xs">Photos coming soon</span>
+                </div>
+              )}
+              <span aria-hidden className="absolute inset-0 bg-linear-to-t from-brand-midnight/90 via-brand-midnight/20 to-transparent" />
+              <span className="absolute top-3 left-3 inline-flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-xs font-semibold text-brand-midnight backdrop-blur">
+                <ImagesIcon className="size-3.5" aria-hidden /> {a.photos.length}
+              </span>
+              <span className="absolute inset-x-0 bottom-0 flex flex-col gap-1 p-4 text-white sm:p-5">
+                {a.heldOn && <span className="text-xs font-medium text-brand-gold">{a.heldOn}</span>}
+                <span className={`font-bold leading-snug ${big ? "text-xl sm:text-2xl" : "text-base"}`}>{a.title}</span>
+                {big && a.description && <span className="line-clamp-2 max-w-md text-sm text-white/80">{a.description}</span>}
+                {a.photos.length > 0 && (
+                  <span className="mt-1 inline-flex w-fit translate-y-2 items-center gap-1 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold opacity-0 ring-1 ring-white/30 backdrop-blur transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100">
+                    View photos →
+                  </span>
                 )}
-                <span className="absolute top-3 right-3 rounded-full bg-brand-purple-400 px-2.5 py-1 text-xs font-semibold text-white">
-                  {a.photos.length} {a.photos.length === 1 ? "Photo" : "Photos"}
-                </span>
-              </div>
-              <div className="p-4">
-                <p className="font-semibold text-foreground">{a.title}</p>
-                {a.heldOn && <p className="mt-0.5 text-xs text-muted-foreground">{a.heldOn}</p>}
-              </div>
+              </span>
             </button>
           );
         })}

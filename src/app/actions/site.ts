@@ -23,6 +23,8 @@ const activeFlag = z.enum(["true", "false"]).catch("true").transform((v) => v ==
 
 // ---- Settings ----
 
+const hexOrBlank = z.string().trim().regex(/^(#[0-9a-fA-F]{6})?$/, "Pick a color from the list.");
+
 const settingsSchema = z.object({
   contactEmail: z.string().trim().email("Enter a valid contact email."),
   facebookUrl: z
@@ -32,14 +34,20 @@ const settingsSchema = z.object({
     .refine((v) => v === "" || /^https:\/\/(www\.)?(facebook|fb)\.com\//i.test(v), "Use a full https://facebook.com/… link."),
   officeName: z.string().trim().min(2).max(150),
   campusName: z.string().trim().min(2).max(150),
+  navColor: hexOrBlank,
+  buttonColor: hexOrBlank,
 });
+
+// Each form sends only its own fields; only those are saved.
+const settingsPartial = settingsSchema.partial();
 
 export async function saveSettings(_: ActionState, form: FormData): Promise<ActionState> {
   await requireUser(["admin"]);
-  const parsed = settingsSchema.safeParse(Object.fromEntries(form));
+  const parsed = settingsPartial.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   for (const key of Object.keys(DEFAULT_SETTINGS) as (keyof typeof DEFAULT_SETTINGS)[]) {
     const value = parsed.data[key];
+    if (value === undefined) continue;
     await db
       .insert(siteSettings)
       .values({ key, value })

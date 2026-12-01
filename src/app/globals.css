@@ -298,3 +298,39 @@
     animation: urgency-pop 260ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 }
+
+/* Public site colors, set by an admin under Admin → Landing page (see landing-theme.ts).
+   Unlayered so they win over the utility classes they replace. */
+.lp-theme {
+  --lp-nav-bg: color-mix(in srgb, var(--card) 90%, transparent);
+  --lp-nav-fg: var(--foreground);
+  --lp-nav-muted: var(--muted-foreground);
+  --lp-nav-brand: var(--brand-purple);
+  --lp-nav-border: var(--border);
+  --lp-btn-bg: var(--brand-gold);
+  --lp-btn-fg: var(--brand-midnight);
+}
+.lp-nav {
+  background-color: var(--lp-nav-bg);
+  border-color: var(--lp-nav-border);
+}
+.lp-nav-brand {
+  color: var(--lp-nav-brand);
+}
+.lp-nav-sub,
+.lp-nav-link {
+  color: var(--lp-nav-muted);
+}
+.lp-nav-link:hover,
+.lp-nav-strong {
+  color: var(--lp-nav-fg);
+}
+.lp-theme .lp-btn,
+.lp-theme [data-slot="button"][data-variant="gold"] {
+  background-color: var(--lp-btn-bg);
+  color: var(--lp-btn-fg);
+}
+.lp-theme .lp-btn:hover,
+.lp-theme [data-slot="button"][data-variant="gold"]:hover {
+  background-color: color-mix(in srgb, var(--lp-btn-bg) 88%, black);
+}
