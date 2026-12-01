@@ -25,7 +25,7 @@ export default async function DepartmentsPage() {
   return (
     <>
       <PageHeader title="Offices & departments" description="Shown on the registration and request forms." />
-      <LookupManager kind="department" rows={rows} extraLabel="Short code (optional)" noun="office" />
+      <LookupManager kind="department" rows={rows} extraLabel="Code for property no. (e.g. MIS → MIS-001)" noun="office" />
     </>
   );
 }

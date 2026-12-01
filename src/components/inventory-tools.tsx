@@ -130,7 +130,7 @@ export function QuickAdd({ offices }: { offices: Office[] }) {
           <Label htmlFor="qa-prop" className="text-xs text-muted-foreground">
             Property no.
           </Label>
-          <Input id="qa-prop" name="propertyNo" maxLength={100} value={prop} onChange={(e) => setProp(e.target.value)} placeholder="e.g. PC-001" autoComplete="off" />
+          <Input id="qa-prop" name="propertyNo" maxLength={100} value={prop} onChange={(e) => setProp(e.target.value)} placeholder="Auto, e.g. MIS-001" autoComplete="off" />
         </div>
         <div className="flex flex-col gap-1">
           <Label htmlFor="qa-qty" className="text-xs text-muted-foreground">

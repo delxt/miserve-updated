@@ -71,9 +71,9 @@ export default async function InventoryFormsPage() {
                 {[
                   ["Offices sent", r.offices],
                   ["Items listed", r.items],
-                  ["To review", r.pending],
+                  ["Waiting for approval", r.pending],
                 ].map(([k, v]) => (
-                  <div key={k} className={`rounded-lg p-3 ${k === "To review" && Number(v) > 0 ? "bg-brand-gold-soft" : "bg-muted/60"}`}>
+                  <div key={k} className={`rounded-lg p-3 ${k === "Waiting for approval" && Number(v) > 0 ? "bg-brand-gold-soft" : "bg-muted/60"}`}>
                     <dd className="text-2xl font-bold">{v}</dd>
                     <dt className="text-xs text-muted-foreground">{k}</dt>
                   </div>

@@ -10,6 +10,7 @@ import type { ActionState } from "@/lib/action-state";
 import { clientIp, rateLimit } from "@/lib/guest";
 import { imageFiles, saveImage } from "@/lib/media";
 import { EQUIPMENT_TYPES } from "@/lib/mis-tools";
+import { nextPropertyNumbers } from "@/lib/property-no";
 
 const { inventoryForms: forms, inventorySubmissions: subs, inventorySubmissionItems: items, equipment, departments } = schema;
 const STAFF: ("technician" | "admin")[] = ["technician", "admin"];
@@ -66,7 +67,7 @@ const itemSchema = z.object({
   notes: z.string().trim().max(1000).optional(),
 });
 
-export async function submitInventory(_: ActionState, form: FormData): Promise<ActionState> {
+export async function submitInventory(_: ActionState, form: FormData): Promise<ActionState & { key?: string }> {
   if (String(form.get("website") ?? "") !== "") return { error: "Something went wrong. Please try again." };
   if (!rateLimit(`invform:${await clientIp()}`, 12, 60 * 60 * 1000)) {
     return { error: "Too many lists from this device. Please wait a while and try again." };
@@ -103,9 +104,14 @@ export async function submitInventory(_: ActionState, form: FormData): Promise<A
     parsed.push({ ...p.data, photo: files[0] ?? null });
   }
 
+  // "Where is it?" is picked from the office list; blank = the sending office.
+  const officeNames = new Map(
+    (await db.select({ id: departments.id, name: departments.name }).from(departments)).map((o) => [String(o.id), o.name]),
+  );
+  const accessKey = randomBytes(12).toString("base64url");
   const [sub] = await db
     .insert(subs)
-    .values({ formId: f.id, departmentId: dept.id, submitterName, submitterEmail: email || null })
+    .values({ formId: f.id, departmentId: dept.id, submitterName, submitterEmail: email || null, accessKey })
     .returning({ id: subs.id });
   for (const it of parsed) {
     const photoPath = it.photo ? await saveImage("equipment", it.photo) : null;
@@ -114,16 +120,20 @@ export async function submitInventory(_: ActionState, form: FormData): Promise<A
       name: it.name,
       type: it.type && EQUIPMENT_TYPES.includes(it.type) ? it.type : it.type || "Other",
       serialNo: it.serialNo || null,
-      propertyNo: it.propertyNo || null,
+      // Property numbers are given by MIS when the item is approved.
+      propertyNo: null,
       holderName: it.holderName || null,
-      location: it.location || null,
+      location: it.location && it.location !== String(dept.id) ? (officeNames.get(it.location) ?? null) : null,
       condition: it.condition,
       notes: it.notes || null,
       photoPath,
     });
   }
   refresh(f.id);
-  return { ok: `Thank you! ${parsed.length} item${parsed.length === 1 ? "" : "s"} sent to the MIS office.` };
+  return {
+    ok: `Thank you! ${parsed.length} item${parsed.length === 1 ? "" : "s"} sent to the MIS office.`,
+    key: accessKey,
+  };
 }
 
 // ---- MIS: review what offices sent --------------------------------------------
@@ -166,6 +176,7 @@ async function applyItem(itemId: number, decision: "add" | "update" | "reject", 
       equipmentId = match.id;
       status = "updated";
     } else {
+      const propertyNo = it.propertyNo ?? (row.departmentId ? (await nextPropertyNumbers(row.departmentId))[0] : null);
       const [e] = await db
         .insert(equipment)
         .values({
@@ -173,7 +184,7 @@ async function applyItem(itemId: number, decision: "add" | "update" | "reject", 
           name: it.name,
           type: it.type,
           serialNo: it.serialNo,
-          propertyNo: it.propertyNo,
+          propertyNo,
           notes: it.notes,
           photoPath: it.photoPath,
           createdById: userId,
@@ -187,7 +198,8 @@ async function applyItem(itemId: number, decision: "add" | "update" | "reject", 
     .update(items)
     .set({ status, equipmentId, reviewedById: userId, reviewedAt: new Date() })
     .where(and(eq(items.id, itemId), eq(items.status, "pending")));
-  return { formId: row.formId, done: true, status };
+  const [eq2] = equipmentId ? await db.select({ p: equipment.propertyNo }).from(equipment).where(eq(equipment.id, equipmentId)).limit(1) : [];
+  return { formId: row.formId, done: true, status, propertyNo: eq2?.p ?? null };
 }
 
 export async function reviewItem(itemId: number, decision: "add" | "update" | "reject") {
@@ -195,7 +207,14 @@ export async function reviewItem(itemId: number, decision: "add" | "update" | "r
   const r = await applyItem(itemId, decision, user.id);
   refresh(r.formId ?? undefined);
   if (!r.done) return { error: "This item was already reviewed." };
-  return { ok: r.status === "added" ? "Added to the inventory." : r.status === "updated" ? "Inventory item updated." : "Item rejected." };
+  return {
+    ok:
+      r.status === "added"
+        ? `Approved and added${r.propertyNo ? ` as ${r.propertyNo}` : ""}.`
+        : r.status === "updated"
+          ? `Approved — updated ${r.propertyNo ?? "the existing item"}.`
+          : "Not approved.",
+  };
 }
 
 /** Adds every pending item of one submission (updating matches instead of duplicating). */
@@ -216,5 +235,5 @@ export async function acceptSubmission(submissionId: number) {
     if (r.status === "updated") updated++;
   }
   refresh(formId);
-  return { ok: `${added} added${updated ? `, ${updated} updated` : ""}.` };
+  return { ok: `Approved: ${added} added${updated ? `, ${updated} updated` : ""}.` };
 }

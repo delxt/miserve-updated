@@ -7,6 +7,7 @@ import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import type { ActionState } from "@/lib/action-state";
 import { imageFiles, removeImage, saveImage } from "@/lib/media";
+import { nextPropertyNumbers } from "@/lib/property-no";
 import {
   EQUIPMENT_STATUS,
   REPAIR_STATUS,
@@ -86,9 +87,11 @@ export async function saveEquipment(_: ActionState, form: FormData): Promise<Act
     await db.update(equipment).set({ ...values, photoPath }).where(eq(equipment.id, id));
   } else {
     const photoPath = files[0] ? await saveImage("equipment", files[0]) : null;
+    // No property no. typed: the office's next one (MIS-004…).
+    const propertyNo = values.propertyNo ?? (values.departmentId ? (await nextPropertyNumbers(values.departmentId))[0] : null);
     const [row] = await db
       .insert(equipment)
-      .values({ ...values, photoPath, createdById: user.id })
+      .values({ ...values, propertyNo, photoPath, createdById: user.id })
       .returning({ id: equipment.id });
     savedId = row.id;
   }
@@ -220,9 +223,11 @@ export async function quickAddEquipment(_: ActionState, form: FormData): Promise
     status: "active" as const,
     createdById: user.id,
   };
+  // Blank property no.: the office's next numbers (MIS-004, MIS-005…).
+  const auto = !propertyNo && base.departmentId ? await nextPropertyNumbers(base.departmentId, qty) : null;
   const rows = [];
   for (let i = 0; i < qty; i++) {
-    rows.push({ ...base, propertyNo: propertyNo ? nextPropertyNo(propertyNo, i) : null });
+    rows.push({ ...base, propertyNo: propertyNo ? nextPropertyNo(propertyNo, i) : (auto?.[i] ?? null) });
   }
   await db.insert(equipment).values(rows);
   revalidatePath("/equipment");
@@ -302,6 +307,13 @@ export async function importEquipment(rows: ImportRow[]): Promise<ActionState & 
       notes: r.notes?.trim().slice(0, 3000) || null,
       createdById: user.id,
     });
+  }
+  // Rows with an office but no property no. get the office's next numbers.
+  const needs = new Map<number, number>();
+  for (const v of values) if (!v.propertyNo && v.departmentId) needs.set(v.departmentId, (needs.get(v.departmentId) ?? 0) + 1);
+  for (const [dept, n] of needs) {
+    const nums = await nextPropertyNumbers(dept, n);
+    for (const v of values) if (!v.propertyNo && v.departmentId === dept) v.propertyNo = nums.shift() ?? null;
   }
   if (values.length) await db.insert(equipment).values(values);
   revalidatePath("/equipment");

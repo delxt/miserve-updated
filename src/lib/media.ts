@@ -2,6 +2,7 @@ import "server-only";
 import { mkdir, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
+import sharp from "sharp";
 
 // Public landing-page images (team photos, gallery). Kept apart from request attachments,
 // which are private and only served through the authenticated attachment route.
@@ -28,12 +29,30 @@ export function imageFiles(form: FormData, field: string): { files: File[]; erro
   return { files };
 }
 
-/** Saves an image and returns its path under /media. */
+/**
+ * Saves an image and returns its path under /media. Equipment photos are made light:
+ * at most 1280px, WebP, phone rotation applied, and camera data (GPS etc.) removed.
+ */
 export async function saveImage(folder: "team" | "gallery" | "equipment", file: File) {
   const dir = path.join(/*turbopackIgnore: true*/ mediaRoot(), folder);
   await mkdir(dir, { recursive: true });
+  const input = Buffer.from(await file.arrayBuffer());
+  if (folder === "equipment" && file.type !== "image/gif") {
+    try {
+      const out = await sharp(input)
+        .rotate()
+        .resize({ width: 1280, height: 1280, fit: "inside", withoutEnlargement: true })
+        .webp({ quality: 72 })
+        .toBuffer();
+      const name = `${randomUUID()}.webp`;
+      await writeFile(path.join(/*turbopackIgnore: true*/ dir, name), out);
+      return `${folder}/${name}`;
+    } catch {
+      // Not an image sharp can read: keep the original.
+    }
+  }
   const name = `${randomUUID()}${IMAGE_TYPES[file.type]}`;
-  await writeFile(path.join(/*turbopackIgnore: true*/ dir, name), Buffer.from(await file.arrayBuffer()));
+  await writeFile(path.join(/*turbopackIgnore: true*/ dir, name), input);
   return `${folder}/${name}`;
 }
 

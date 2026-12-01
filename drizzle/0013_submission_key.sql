@@ -1,0 +1,1 @@
+ALTER TABLE "inventory_submissions" ADD COLUMN "access_key" text;

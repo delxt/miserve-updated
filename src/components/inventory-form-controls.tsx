@@ -106,20 +106,20 @@ export function ItemReview({ id, hasMatch }: { id: number; hasMatch: boolean }) 
     <div className="flex flex-wrap gap-1.5">
       {hasMatch ? (
         <Button size="sm" onClick={() => run("update")} disabled={busy}>
-          <RefreshCwIcon aria-hidden /> Update existing
+          <RefreshCwIcon aria-hidden /> Approve & update existing
         </Button>
       ) : (
         <Button size="sm" onClick={() => run("add")} disabled={busy}>
-          <PlusIcon aria-hidden /> Add to inventory
+          <CheckIcon aria-hidden /> Approve & add
         </Button>
       )}
       {hasMatch && (
         <Button size="sm" variant="outline" onClick={() => run("add")} disabled={busy}>
-          Add as new
+          Approve as new item
         </Button>
       )}
       <Button size="sm" variant="ghost" onClick={() => run("reject")} disabled={busy} className={cn("text-destructive")}>
-        <XIcon aria-hidden /> Reject
+        <XIcon aria-hidden /> Don&apos;t approve
       </Button>
     </div>
   );
@@ -141,7 +141,7 @@ export function AcceptAll({ submissionId, count }: { submissionId: number; count
         })
       }
     >
-      <CheckIcon aria-hidden /> {busy ? "Adding…" : `Add all ${count}`}
+      <CheckIcon aria-hidden /> {busy ? "Approving…" : `Approve all ${count}`}
     </Button>
   );
 }

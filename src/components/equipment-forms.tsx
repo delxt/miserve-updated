@@ -129,7 +129,13 @@ export function EquipmentDialog({
           <Input id="eq-model" name="model" maxLength={200} defaultValue={item?.model ?? ""} />
         </Field>
         <Field label="Property number / asset tag" htmlFor="eq-prop" optional className="sm:col-span-2">
-          <Input id="eq-prop" name="propertyNo" maxLength={100} defaultValue={item?.propertyNo ?? ""} />
+          <Input
+            id="eq-prop"
+            name="propertyNo"
+            maxLength={100}
+            defaultValue={item?.propertyNo ?? ""}
+            placeholder={item ? undefined : "Leave blank to get the office’s next number, e.g. MIS-001"}
+          />
         </Field>
       </Section>
 

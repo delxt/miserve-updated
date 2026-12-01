@@ -102,6 +102,21 @@ export default async function InventoryPage({ searchParams }: PageProps<"/equipm
         <EquipmentDialog departments={offices} people={people} />
       </PageHeader>
 
+      {toReview.n > 0 && (
+        <Link
+          href="/equipment/forms"
+          className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-brand-gold-soft px-4 py-3 text-sm text-brand-midnight transition-colors hover:bg-brand-gold-soft/70"
+        >
+          <span>
+            <strong>
+              {toReview.n} item{toReview.n === 1 ? "" : "s"}
+            </strong>{" "}
+            from offices {toReview.n === 1 ? "is" : "are"} waiting for your approval.
+          </span>
+          <span className="font-semibold text-brand-purple">Review →</span>
+        </Link>
+      )}
+
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
           { icon: BoxesIcon, label: "Items", value: String(stats.total), sub: stats.value ? `${fmtPeso(stats.value)} total cost` : "in the inventory" },

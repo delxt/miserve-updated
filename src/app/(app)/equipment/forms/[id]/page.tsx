@@ -22,10 +22,10 @@ const CONDITION = {
   unserviceable: { label: "Not working", cls: "bg-red-50 text-red-700" },
 } as const;
 const STATUS = {
-  pending: { label: "To review", cls: "bg-brand-gold-soft text-brand-midnight" },
+  pending: { label: "Waiting for approval", cls: "bg-brand-gold-soft text-brand-midnight" },
   added: { label: "Added", cls: "bg-emerald-50 text-emerald-700" },
   updated: { label: "Updated existing", cls: "bg-sky-50 text-sky-800" },
-  rejected: { label: "Rejected", cls: "bg-muted text-muted-foreground" },
+  rejected: { label: "Not approved", cls: "bg-muted text-muted-foreground" },
 } as const;
 
 export default async function InventoryFormDetail({ params, searchParams }: PageProps<"/equipment/forms/[id]">) {
@@ -85,7 +85,7 @@ export default async function InventoryFormDetail({ params, searchParams }: Page
           <ArrowLeftIcon aria-hidden /> All inventory forms
         </Link>
       </Button>
-      <PageHeader title={form.title} description={`${responded} of ${offices.length} offices sent a list · ${itemRows.length} items · ${pendingCount} to review`}>
+      <PageHeader title={form.title} description={`${responded} of ${offices.length} offices sent a list · ${itemRows.length} items · ${pendingCount} waiting for your approval`}>
         <FormActiveSwitch id={form.id} active={form.active} />
         <Button variant="outline" asChild>
           <Link href={`/inventory-form/${form.token}`} target="_blank">
@@ -150,7 +150,7 @@ export default async function InventoryFormDetail({ params, searchParams }: Page
             <h2 className="text-lg font-bold">Lists sent by offices</h2>
             <div className="flex rounded-lg bg-muted p-1 text-sm">
               <Link href={`/equipment/forms/${id}`} className={cn("rounded-md px-3 py-1 font-medium", !showAll ? "bg-card text-brand-purple shadow-sm" : "text-muted-foreground")}>
-                To review
+                Waiting for approval
               </Link>
               <Link href={`/equipment/forms/${id}?show=all`} className={cn("rounded-md px-3 py-1 font-medium", showAll ? "bg-card text-brand-purple shadow-sm" : "text-muted-foreground")}>
                 All
@@ -212,7 +212,7 @@ export default async function InventoryFormDetail({ params, searchParams }: Page
                               <Link href={`/equipment/${m.id}`} className="font-semibold underline">
                                 {m.name}
                               </Link>{" "}
-                              — “Update existing” refreshes its holder, room, condition and photo.
+                              — “Approve &amp; update existing” refreshes its holder, room, condition and photo.
                             </p>
                           )}
                           {x.equipmentId && x.status !== "pending" && (

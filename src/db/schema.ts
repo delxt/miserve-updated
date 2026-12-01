@@ -460,6 +460,8 @@ export const inventorySubmissions = pgTable(
     departmentId: integer("department_id").references(() => departments.id, { onDelete: "set null" }),
     submitterName: text("submitter_name").notNull(),
     submitterEmail: text("submitter_email"),
+    // Secret for the sender's status page (waiting / approved / not approved).
+    accessKey: text("access_key"),
     createdAt: ts("created_at").notNull().defaultNow(),
   },
   (t) => [index("inventory_submissions_form_idx").on(t.formId)],
