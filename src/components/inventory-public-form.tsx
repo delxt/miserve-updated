@@ -30,9 +30,9 @@ const CONDITIONS = [
   { value: "unserviceable", label: "Not working" },
 ] as const;
 
-let nextKey = 1;
-const blank = (type = "Desktop"): Item => ({
-  key: nextKey++,
+// Keys come from a counter inside the form, so the server and the browser start the same.
+const blank = (key: number, type = "Desktop"): Item => ({
+  key,
   name: "",
   type,
   serialNo: "",
@@ -74,7 +74,8 @@ export function InventoryPublicForm({
   instructions: string | null;
 }) {
   const [state, action, pending] = useActionState(submitInventory, undefined);
-  const [list, setList] = useState<Item[]>(() => [blank()]);
+  const nextKey = useRef(2);
+  const [list, setList] = useState<Item[]>(() => [blank(1)]);
   const [office, setOffice] = useState(officeId ? String(officeId) : "");
   const [who, setWho] = useState("");
   const [email, setEmail] = useState("");
@@ -86,7 +87,7 @@ export function InventoryPublicForm({
 
   const update = (key: number, patch: Partial<Item>) => setList((l) => l.map((i) => (i.key === key ? { ...i, ...patch } : i)));
   const remove = (key: number) => setList((l) => (l.length > 1 ? l.filter((i) => i.key !== key) : l));
-  const add = () => setList((l) => [...l, blank(l[l.length - 1]?.type)]);
+  const add = () => setList((l) => [...l, blank(nextKey.current++, l[l.length - 1]?.type)]);
 
   const send = (e: React.FormEvent) => {
     e.preventDefault();
@@ -113,7 +114,7 @@ export function InventoryPublicForm({
         <Button
           variant="outline"
           onClick={() => {
-            setList([blank()]);
+            setList([blank(nextKey.current++)]);
             window.location.reload();
           }}
         >
