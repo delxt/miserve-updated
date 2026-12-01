@@ -20,7 +20,7 @@ export default async function InventoryFormPage({ params, searchParams }: PagePr
 
   return (
     <>
-      <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-6 sm:py-10">
+      <div className={`mx-auto flex flex-col gap-6 px-4 py-6 sm:py-10 ${f?.active ? "max-w-6xl lg:px-8" : "max-w-3xl"}`}>
         {!f || !f.active ? (
           <div className="flex flex-col items-center gap-3 rounded-2xl bg-card p-10 text-center shadow-[0_8px_30px_-12px_rgba(16,24,40,0.12)] ring-1 ring-black/[0.04]">
             <LockIcon className="size-10 text-muted-foreground" aria-hidden />
@@ -30,19 +30,24 @@ export default async function InventoryFormPage({ params, searchParams }: PagePr
             </p>
           </div>
         ) : (
-          <>
-            <div>
-              <span className="inline-flex rounded-full bg-brand-purple-soft px-3 py-1 text-xs font-semibold text-brand-purple">
-                MIS Office · ICT inventory
-              </span>
-              <h1 className="mt-3 text-3xl font-extrabold sm:text-4xl">{f.title}</h1>
-              <p className="mt-2 text-muted-foreground">
-                {office ? `For ${office.name}. ` : ""}List the computers, printers and other ICT items your office uses. A photo of
-                each one helps a lot — tap the camera box on your phone.
-              </p>
-            </div>
-            <InventoryPublicForm token={token} offices={offices} officeId={office?.id ?? null} instructions={f.instructions} />
-          </>
+          <InventoryPublicForm
+            token={token}
+            offices={offices}
+            officeId={office?.id ?? null}
+            instructions={f.instructions}
+            intro={
+              <div>
+                <span className="inline-flex rounded-full bg-brand-purple-soft px-3 py-1 text-xs font-semibold text-brand-purple">
+                  MIS Office · ICT inventory
+                </span>
+                <h1 className="mt-3 text-3xl font-extrabold">{f.title}</h1>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  {office ? `For ${office.name}. ` : ""}List the computers, printers and other ICT items your office uses, with a photo of
+                  each one — tap the camera box on your phone.
+                </p>
+              </div>
+            }
+          />
         )}
       </div>
     </>

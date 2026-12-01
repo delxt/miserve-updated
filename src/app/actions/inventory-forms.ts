@@ -101,6 +101,7 @@ export async function submitInventory(_: ActionState, form: FormData): Promise<A
     if (!p.success) return { error: `Item ${i + 1}: enter its name.` };
     const { files, error } = imageFiles(form, `photo-${i}`);
     if (error) return { error: `Item ${i + 1}: ${error}` };
+    if (!files[0]) return { error: `Item ${i + 1} (${p.data.name}): take a photo of it — every item needs one.` };
     parsed.push({ ...p.data, photo: files[0] ?? null });
   }
 
