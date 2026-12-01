@@ -128,11 +128,8 @@ export function EquipmentDialog({
         <Field label="Model" htmlFor="eq-model" optional>
           <Input id="eq-model" name="model" maxLength={200} defaultValue={item?.model ?? ""} />
         </Field>
-        <Field label="Property number / asset tag" htmlFor="eq-prop" optional>
+        <Field label="Property number / asset tag" htmlFor="eq-prop" optional className="sm:col-span-2">
           <Input id="eq-prop" name="propertyNo" maxLength={100} defaultValue={item?.propertyNo ?? ""} />
-        </Field>
-        <Field label="Location" htmlFor="eq-loc" optional>
-          <Input id="eq-loc" name="location" maxLength={200} defaultValue={item?.location ?? ""} placeholder="e.g. MIS Office" />
         </Field>
       </Section>
 
@@ -146,25 +143,28 @@ export function EquipmentDialog({
               </option>
             ))}
           </NativeSelect>
+          <span className="text-xs text-muted-foreground">The office responsible for the item.</span>
         </Field>
-        <Field label="Borrowed by (current holder)" htmlFor="eq-holder" optional>
-          <NativeSelect id="eq-holder" name="holderId" defaultValue={item?.holderId ?? ""}>
-            <option value="">— Not borrowed (in storage) —</option>
-            {people.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </NativeSelect>
+        <Field label="Room / exact spot" htmlFor="eq-loc" optional>
+          <Input id="eq-loc" name="location" maxLength={200} defaultValue={item?.location ?? ""} placeholder="e.g. Comp Lab 2, Room 104" />
+          <span className="text-xs text-muted-foreground">Leave blank if it stays in the office.</span>
         </Field>
-        <Field label="Or type the holder's name" htmlFor="eq-holder-name" optional>
+        <Field label="Borrowed by (M.R. to)" htmlFor="eq-holder" optional className="sm:col-span-2">
           <Input
-            id="eq-holder-name"
+            id="eq-holder"
             name="holderName"
+            list="eq-people"
             maxLength={200}
-            defaultValue={item && !item.holderId ? (item.holderName ?? "") : ""}
-            placeholder="If they have no MIServe account"
+            autoComplete="off"
+            defaultValue={item?.holderName ?? ""}
+            placeholder="Type a name — pick an account from the list, or type anyone's name"
           />
+          <datalist id="eq-people">
+            {people.map((p) => (
+              <option key={p.id} value={p.name} />
+            ))}
+          </datalist>
+          <span className="text-xs text-muted-foreground">Leave blank if it isn&apos;t lent to anyone.</span>
         </Field>
         <Field label="Release date (M.R.)" htmlFor="eq-released" optional>
           <Input id="eq-released" name="releasedAt" type="datetime-local" defaultValue={toManilaInput(item?.releasedAt)} />

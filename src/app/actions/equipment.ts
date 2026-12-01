@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import type { ActionState } from "@/lib/action-state";
@@ -37,12 +37,16 @@ export async function saveEquipment(_: ActionState, form: FormData): Promise<Act
   const { files, error } = imageFiles(form, "photo");
   if (error) return { error };
 
-  const holderId = str(form.get("holderId"), 40);
-  let holderName = str(form.get("holderName"), 200);
-  if (holderId) {
-    const [h] = await db.select({ fullName: users.fullName }).from(users).where(eq(users.id, holderId)).limit(1);
-    if (!h) return { error: "Choose a holder from the list." };
-    holderName = h.fullName;
+  // One holder field: a typed name is linked to the matching account when there is one.
+  const holderName = str(form.get("holderName"), 200);
+  let holderId: string | null = null;
+  if (holderName) {
+    const [h] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(and(eq(users.active, true), sql`lower(${users.fullName}) = ${holderName.toLowerCase()}`))
+      .limit(1);
+    holderId = h?.id ?? null;
   }
   const purchaseDate = str(form.get("purchaseDate"), 10);
   const values = {

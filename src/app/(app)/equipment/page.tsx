@@ -214,7 +214,7 @@ export default async function InventoryPage({ searchParams }: PageProps<"/equipm
                 <TableCell>
                   <EquipmentStatusBadge status={item.status} />
                 </TableCell>
-                <TableCell className="hidden xl:table-cell">{item.location ?? "—"}</TableCell>
+                <TableCell className="hidden xl:table-cell">{item.location || officeName || "—"}</TableCell>
                 <TableCell className="hidden pr-4 text-right sm:table-cell">{fmtPeso(item.purchaseCost)}</TableCell>
               </TableRow>
             ))}

@@ -99,7 +99,7 @@ export default async function StickerPage({ params }: PageProps<"/print/equipmen
                   M.R. To: <span>{e.holderName || row.office || ""}</span>
                 </td>
                 <td>
-                  Location: <span>{e.location ?? ""}</span>
+                  Location: <span>{e.location || row.office || ""}</span>
                 </td>
               </tr>
               <tr>

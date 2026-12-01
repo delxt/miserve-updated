@@ -51,7 +51,7 @@ export default async function EquipmentDetailPage({ params }: PageProps<"/equipm
     ["Current holder", item.holderName || "In storage"],
     ["Released (M.R.)", item.releasedAt ? fmtDateTime(item.releasedAt) : null],
     ["Expected return", item.expectedReturnAt ? fmtDateTime(item.expectedReturnAt) : null],
-    ["Location", item.location],
+    ["Location", item.location || row.office],
     ["Fund cluster", item.fundCluster],
     ["Purchase date", item.purchaseDate ? fmtDate(item.purchaseDate) : null],
     ["Purchase cost", item.purchaseCost ? fmtPeso(item.purchaseCost) : null],
