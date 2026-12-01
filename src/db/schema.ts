@@ -69,6 +69,8 @@ export const users = pgTable("users", {
   googleId: text("google_id"),
   // Set when an admin issues a temporary password; the user must pick a new one.
   mustChangePassword: boolean("must_change_password").notNull().default(false),
+  // Sidebar color the user picked (#rrggbb); null = the default white sidebar.
+  sidebarColor: text("sidebar_color"),
   departmentId: integer("department_id").references(() => departments.id),
   active: boolean("active").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

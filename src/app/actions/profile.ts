@@ -7,6 +7,7 @@ import { z } from "zod";
 import { db, schema } from "@/db";
 import { hashPassword, requireUser, revokeOtherSessions, verifyPassword } from "@/lib/auth";
 import type { ActionState } from "@/lib/action-state";
+import { isHexColor } from "@/lib/sidebar-theme";
 
 const profileSchema = z.object({
   fullName: z.string().trim().min(2, "Enter your full name.").max(120),
@@ -93,4 +94,13 @@ export async function completeProfile(_: ActionState, form: FormData): Promise<A
   revalidatePath("/", "layout");
   const next = v.next && v.next.startsWith("/") && !v.next.startsWith("//") ? v.next : "/requests/new";
   redirect(next);
+}
+
+/** Saves the sidebar color this user picked (null = default white). */
+export async function saveSidebarColor(color: string | null) {
+  const user = await requireUser();
+  const value = color === null ? null : isHexColor(color) ? color.toLowerCase() : undefined;
+  if (value === undefined) return { error: "Pick a valid color." };
+  await db.update(schema.users).set({ sidebarColor: value }).where(eq(schema.users.id, user.id));
+  return { ok: "Sidebar color saved." };
 }

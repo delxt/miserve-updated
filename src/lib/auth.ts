@@ -69,6 +69,7 @@ export type CurrentUser = {
   role: Role;
   departmentId: number | null;
   requesterType: "student" | "faculty" | "staff" | null;
+  sidebarColor: string | null;
   /** An admin issued a temporary password; the user must choose a new one. */
   mustChangePassword: boolean;
 };
@@ -85,6 +86,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
       role: schema.users.role,
       departmentId: schema.users.departmentId,
       requesterType: schema.users.requesterType,
+      sidebarColor: schema.users.sidebarColor,
       active: schema.users.active,
       mustChangePassword: schema.users.mustChangePassword,
     })
@@ -101,6 +103,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     role: row.role,
     departmentId: row.departmentId,
     requesterType: row.requesterType,
+    sidebarColor: row.sidebarColor,
     mustChangePassword: row.mustChangePassword,
   };
 });

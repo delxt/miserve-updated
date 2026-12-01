@@ -23,6 +23,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { sidebarVars } from "@/lib/sidebar-theme";
 import type { Role } from "@/lib/workflow";
 
 type Item = {
@@ -89,7 +90,7 @@ function NavLinks({ role, badges, onNavigate }: { role: Role; badges?: NavBadges
       {SECTIONS.filter((s) => !s.roles || s.roles.includes(role)).map((section, i) => (
         <div key={i} className="flex flex-col gap-1">
           {section.title && (
-            <p className="px-3 pb-1 text-[11px] font-bold tracking-widest text-muted-foreground uppercase">
+            <p className="px-3 pb-1 text-[11px] font-bold tracking-widest text-[var(--sb-title,var(--muted-foreground))] uppercase">
               {section.title}
             </p>
           )}
@@ -107,14 +108,14 @@ function NavLinks({ role, badges, onNavigate }: { role: Role; badges?: NavBadges
                 className={cn(
                   "flex min-h-10 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
                   active
-                    ? "bg-brand-purple-soft text-brand-purple"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                    ? "bg-[var(--sb-active-bg,var(--brand-purple-soft))] text-[var(--sb-active-fg,var(--brand-purple))]"
+                    : "text-[var(--sb-muted,var(--muted-foreground))] hover:bg-[var(--sb-hover,var(--muted))] hover:text-[var(--sb-fg,var(--foreground))]",
                 )}
               >
                 <Icon className="size-4" aria-hidden />
                 <span className="flex-1">{item.label}</span>
                 {item.badge && (badges?.[item.badge] ?? 0) > 0 && (
-                  <span className="rounded-full bg-brand-purple px-1.5 py-px text-[11px] font-bold text-white">
+                  <span className="rounded-full bg-[var(--sb-badge-bg,var(--brand-purple))] px-1.5 py-px text-[11px] font-bold text-[var(--sb-badge-fg,#fff)]">
                     {badges![item.badge] > 99 ? "99+" : badges![item.badge]}
                     <span className="sr-only"> new</span>
                   </span>
@@ -132,7 +133,7 @@ export function SidebarNav({ role, badges }: { role: Role; badges?: NavBadges })
   return <NavLinks role={role} badges={badges} />;
 }
 
-export function MobileNav({ role, badges }: { role: Role; badges?: NavBadges }) {
+export function MobileNav({ role, badges, color }: { role: Role; badges?: NavBadges; color?: string | null }) {
   return (
     <Sheet>
       <SheetTrigger asChild>
@@ -140,9 +141,9 @@ export function MobileNav({ role, badges }: { role: Role; badges?: NavBadges }) 
           <MenuIcon aria-hidden />
         </Button>
       </SheetTrigger>
-      <SheetContent side="left" className="w-72 bg-card p-4">
+      <SheetContent side="left" className="w-72 bg-card p-4" style={{ ...sidebarVars(color), backgroundColor: color ?? undefined }}>
         <SheetHeader className="px-0">
-          <SheetTitle className="text-brand-purple">MIServe</SheetTitle>
+          <SheetTitle className="text-[var(--sb-fg,var(--brand-purple))]">MIServe</SheetTitle>
         </SheetHeader>
         <NavLinks role={role} badges={badges} />
       </SheetContent>
