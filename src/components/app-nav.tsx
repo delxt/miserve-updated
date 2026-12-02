@@ -32,7 +32,7 @@ type Item = {
   icon: React.ElementType;
   roles?: Role[];
   match?: (p: string, s: URLSearchParams) => boolean;
-  /** Key into the badge counts (unread messages, pending requests). */
+  /** Key into the badge counts (requests not taken, unread messages, password requests). */
   badge?: string;
 };
 export type NavBadges = Record<string, number>;
@@ -57,8 +57,9 @@ const SECTIONS: { title?: string; roles?: Role[]; items: Item[] }[] = [
     items: [
       {
         href: "/requests?scope=all",
-        label: "All Requests",
+        label: "Requests",
         icon: ListChecksIcon,
+        badge: "requests",
         match: (p, s) => p === "/requests" && ["all", "assigned", "unassigned"].includes(s.get("scope") ?? ""),
       },
       { href: "/messages", label: "Messages", icon: MessagesSquareIcon, badge: "messages" },
