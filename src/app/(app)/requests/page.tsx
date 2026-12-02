@@ -6,6 +6,7 @@ import { activeCategories, activeDepartments, listTickets, type TicketScope } fr
 import { OPEN_STATUSES, STATUSES, STATUS_LABELS, isStaff } from "@/lib/workflow";
 import { TakeButton } from "@/components/take-button";
 import { BulkStatus } from "@/components/bulk-status";
+import { ReminderPills } from "@/components/reminder-pills";
 import { fmtDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/page-header";
@@ -191,10 +192,11 @@ export default async function RequestsPage({ searchParams }: PageProps<"/request
                     {t.code}
                   </Link>
                 </TableCell>
-                <TableCell className="max-w-64 truncate">
-                  <Link href={`/requests/${t.code}`} className="hover:underline">
+                <TableCell className="max-w-72">
+                  <Link href={`/requests/${t.code}`} className="block truncate hover:underline">
                     {t.subject}
                   </Link>
+                  {staff && <ReminderPills {...t} />}
                 </TableCell>
                 {staff && (
                   <TableCell className="hidden md:table-cell">

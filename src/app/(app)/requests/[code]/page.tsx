@@ -24,7 +24,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { CreatedToast } from "./created-toast";
-import { ActionForm, AssignForm, CommentForm, PriorityForm, RatingForm, StatusActions } from "@/components/ticket-forms";
+import { ActionForm, AssignForm, CommentForm, NeededOnForm, PriorityForm, RatingForm, StatusActions } from "@/components/ticket-forms";
+import { ReminderPills } from "@/components/reminder-pills";
 
 export async function generateMetadata({ params }: PageProps<"/requests/[code]">): Promise<Metadata> {
   return { title: (await params).code };
@@ -69,6 +70,16 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/r
           <PriorityBadge priority={t.priority} />
           <Badge variant="secondary">{row.category}</Badge>
         </div>
+        {staff && (
+          <ReminderPills
+            status={t.status}
+            createdAt={t.createdAt}
+            assignedToId={t.assignedToId}
+            responded
+            messageWaitingSince={t.messageWaitingSince}
+            neededOn={t.neededOn}
+          />
+        )}
         <h1 className="text-2xl font-semibold tracking-tight">{t.subject}</h1>
       </div>
 
@@ -122,6 +133,7 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/r
                   />
                 )}
                 {staff && <PriorityForm code={t.code!} current={t.priority} />}
+                {staff && <NeededOnForm code={t.code!} current={t.neededOn} />}
                 {staff && (
                   <ActionForm
                     code={t.code!}

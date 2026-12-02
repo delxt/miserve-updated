@@ -58,6 +58,18 @@ export async function listTickets(user: CurrentUser, f: TicketFilters) {
         department: departments.name,
         requesterName: tickets.requesterName,
         assigneeName: assignee.fullName,
+        assignedToId: tickets.assignedToId,
+        neededOn: tickets.neededOn,
+        messageWaitingSince: tickets.messageWaitingSince,
+        // Anything MIS staff did on it that the requester can see (same rule as the
+        // 24-hour response target on Reports).
+        responded: sql<boolean>`exists (
+          select 1 from ticket_events e join users u on u.id = e.actor_id
+          where e.ticket_id = "tickets"."id"
+            and e.type in ('comment', 'assignment', 'action', 'status_change')
+            and not (e.type = 'comment' and e.internal)
+            and u.role in ('technician', 'admin')
+        )`,
       })
       .from(tickets)
       .leftJoin(assignee, eq(tickets.assignedToId, assignee.id))

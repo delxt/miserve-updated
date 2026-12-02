@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 
 type Item = {
   id: number;
-  type: "new_request" | "assigned" | "reminder";
+  type: "new_request" | "assigned" | "reminder" | "scheduled";
   actorName: string | null;
   readAt: string | null;
   createdAt: string;
@@ -59,7 +59,7 @@ export function NotificationBell() {
       const fresh = next.items.filter((i) => i.id > seen.current! && !i.readAt);
       for (const i of fresh.slice(0, 3)) {
         const title =
-          i.type === "new_request" ? "New MIS request" : i.type === "reminder" ? "Still waiting to be taken" : "Request assigned to you";
+          i.type === "new_request" ? "New MIS request" : i.type === "reminder" ? "Still waiting to be taken" : i.type === "scheduled" ? "Needed soon" : "Request assigned to you";
         const body = `${i.code} · ${i.subject}${i.actorName ? ` — ${i.actorName}` : ""}`;
         toast(title, { description: body, action: { label: "Open", onClick: () => router.push(`/requests/${i.code}`) } });
         if (typeof Notification !== "undefined" && Notification.permission === "granted" && document.hidden) {
@@ -200,7 +200,7 @@ export function NotificationBell() {
                     className="block hover:underline"
                   >
                     <span className="block text-xs font-semibold text-brand-purple">
-                      {i.type === "new_request" ? "New request" : i.type === "reminder" ? "Still waiting" : "Assigned to you"} · {i.code}
+                      {i.type === "new_request" ? "New request" : i.type === "reminder" ? "Still waiting" : i.type === "scheduled" ? "Needed soon" : "Assigned to you"} · {i.code}
                     </span>
                     <span className="line-clamp-2 text-sm font-medium text-foreground">{i.subject}</span>
                   </Link>

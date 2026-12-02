@@ -2,7 +2,7 @@
 
 import { useActionState, useRef, useState } from "react";
 import { HandIcon, StarIcon } from "lucide-react";
-import { addComment, assignTicket, changeStatus, rateTicket, setPriority, takeTicket, updateAction } from "@/app/actions/tickets";
+import { addComment, assignTicket, changeStatus, rateTicket, setNeededOn, setPriority, takeTicket, updateAction } from "@/app/actions/tickets";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { ACTIONS } from "@/lib/request-types";
 import { SubmitButton, useActionToast, withToast } from "@/components/form-bits";
@@ -217,6 +217,25 @@ export function PriorityForm({ code, current }: { code: string; current: Priorit
       />
       <SubmitButton variant="secondary" pendingText="Saving…">
         Save priority
+      </SubmitButton>
+    </form>
+  );
+}
+
+/** The day the requester needs it — read from what they wrote; staff can correct or clear it. */
+export function NeededOnForm({ code, current }: { code: string; current: string | null }) {
+  const [state, action] = useActionState(setNeededOn, undefined);
+  useActionToast(state);
+  return (
+    <form action={action} className="flex flex-col gap-2">
+      <input type="hidden" name="code" value={code} />
+      <Label htmlFor="needed-on">Needed on</Label>
+      <Input id="needed-on" name="neededOn" type="date" defaultValue={current ?? ""} />
+      <p className="text-xs text-muted-foreground">
+        {current ? "Read from the request. MIS is reminded the day before and on the day." : "No date found in the request. Set one to get reminders."}
+      </p>
+      <SubmitButton variant="secondary" pendingText="Saving…">
+        Save date
       </SubmitButton>
     </form>
   );

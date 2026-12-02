@@ -12,12 +12,14 @@ import { checkTrackingKey, clientIp, rateLimit, trackingKey, trackingUrl } from 
 import { PUBLIC_LIMITS, pickFiles, saveFile } from "@/lib/uploads";
 import { ACTIONS, OTHERS } from "@/lib/request-types";
 import { urgencyFor } from "@/lib/urgency";
+import { findNeededDate } from "@/lib/needed-date";
 import {
   clearTicketNotices,
   emailNewRequest,
   markTicketNotificationsRead,
   notifyAssigned,
   notifyNewRequest,
+  emailRequesterMessage,
 } from "@/lib/notifications";
 import { after } from "next/server";
 import {
@@ -215,6 +217,7 @@ export async function submitRequest(_: ActionState, form: FormData): Promise<Act
             subject: v.subject,
             description: v.description,
             location: v.location,
+            neededOn: findNeededDate(`${v.subject}\n${v.description}`, now),
             priority: user && isStaff(user.role) && v.priority ? v.priority : picked.priority,
             createdAt: now,
             updatedAt: now,
@@ -280,16 +283,32 @@ export async function addComment(_: ActionState, form: FormData): Promise<Action
   if (!parsed.data.body && files.length === 0) return { error: "Write a message or attach a file." };
 
   const internal = !who.guest && isStaff(who.actor.role) && form.get("internal") === "on";
-  await db.insert(ticketEvents).values({
-    ticketId: t.id,
-    actorId: who.userId,
-    actorName: who.name,
-    type: "comment",
-    body: parsed.data.body || `Attached ${files.length} file(s).`,
-    internal,
-  });
+  const [posted] = await db
+    .insert(ticketEvents)
+    .values({
+      ticketId: t.id,
+      actorId: who.userId,
+      actorName: who.name,
+      type: "comment",
+      body: parsed.data.body || `Attached ${files.length} file(s).`,
+      internal,
+    })
+    .returning({ at: ticketEvents.createdAt });
   await storeFiles(t.id, who, files);
-  await db.update(tickets).set({ updatedAt: new Date() }).where(eq(tickets.id, t.id));
+  const now = new Date();
+  const fromRequester = who.guest || who.actor.role === "requester";
+  if (fromRequester) {
+    // MIS staff get it by email now, then every few minutes until someone replies.
+    await db
+      .update(tickets)
+      .set({ updatedAt: now, messageWaitingSince: t.messageWaitingSince ?? posted.at, messageRemindedAt: now })
+      .where(eq(tickets.id, t.id));
+    after(() => emailRequesterMessage(t.id));
+  } else if (!internal && isStaff(who.actor.role)) {
+    await db.update(tickets).set({ updatedAt: now, messageWaitingSince: null, messageRemindedAt: null }).where(eq(tickets.id, t.id));
+  } else {
+    await db.update(tickets).set({ updatedAt: now }).where(eq(tickets.id, t.id));
+  }
   refresh(t.code);
   return { ok: "Reply posted." };
 }
@@ -578,4 +597,27 @@ export async function bulkChangeStatus(ids: number[], status: string, note: stri
   return {
     ok: `${changed} request${changed === 1 ? "" : "s"} changed to ${label}.${skipped ? ` ${skipped} skipped (already ${label} or not allowed).` : ""}`,
   };
+}
+
+/** MIS staff correct (or clear) the day the requester needs it. */
+export async function setNeededOn(_: ActionState, form: FormData): Promise<ActionState> {
+  const user = await requireUser(["technician", "admin"]);
+  const r = await resolve(form);
+  if ("error" in r) return r;
+  const { t } = r;
+  const raw = String(form.get("neededOn") ?? "").trim();
+  if (raw && !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return { error: "Pick a valid date." };
+  const neededOn = raw || null;
+  if (neededOn === t.neededOn) return { ok: "No change." };
+  await db.update(tickets).set({ neededOn, neededRemindedOn: null, updatedAt: new Date() }).where(eq(tickets.id, t.id));
+  await db.insert(ticketEvents).values({
+    ticketId: t.id,
+    actorId: user.id,
+    actorName: user.fullName,
+    type: "comment",
+    internal: true,
+    body: neededOn ? `Needed on set to ${neededOn}.` : "Needed-on date cleared.",
+  });
+  refresh(t.code);
+  return { ok: neededOn ? "Date saved. MIS will be reminded the day before and on the day." : "Date cleared." };
 }

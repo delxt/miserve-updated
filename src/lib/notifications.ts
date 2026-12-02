@@ -5,6 +5,7 @@ import { db, schema } from "@/db";
 import { OPEN_STATUSES, PRIORITY_LABELS } from "@/lib/workflow";
 import { esc, mailConfigured, sendMail } from "@/lib/mailer";
 import { describeTypes } from "@/lib/request-types";
+import { manilaDay } from "@/lib/needed-date";
 
 const { notifications: n, tickets: t, users } = schema;
 const assignee = alias(users, "notif_assignee");
@@ -259,6 +260,234 @@ export async function sendReminders(now = new Date()) {
     await emailNewRequest(r.id, null, {
       reminder: true,
       waitingMinutes: Math.round((now.getTime() - r.createdAt.getTime()) / 60_000),
+    });
+  }
+  return due.length;
+}
+
+// ---- Shared bits for the reminder emails ----------------------------------
+
+const realEmail = (e: string) => !/\.(local|test|example)$/i.test(e) && !e.endsWith("@example.com");
+
+/** Who to tell about a request: the staff member who has it, else every active MIS staff member. */
+async function staffFor(assignedToId: string | null): Promise<{ id: string; email: string }[]> {
+  const rows = await db
+    .select({ id: users.id, email: users.email })
+    .from(users)
+    .where(
+      and(
+        eq(users.active, true),
+        inArray(users.role, ["technician", "admin"]),
+        assignedToId ? eq(users.id, assignedToId) : undefined,
+      ),
+    );
+  // An assignee who has left the office: fall back to everyone.
+  return rows.length || !assignedToId ? rows : staffFor(null);
+}
+
+const fmtWait = (minutes: number) =>
+  minutes >= 120 ? `${Math.floor(minutes / 60)} hours` : minutes >= 60 ? "1 hour" : `${Math.max(1, minutes)} min`;
+
+function mailHtml(o: {
+  tag: string;
+  urgent?: boolean;
+  title: string;
+  rows: [string, string][];
+  body: string;
+  button: string;
+  link: string;
+  note: string;
+}) {
+  return `<!doctype html><html><body style="margin:0;background:#f5f4fb;font-family:Arial,Helvetica,sans-serif;color:#15112e">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:24px 12px"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden">
+<tr><td style="background:#211470;padding:18px 24px;color:#ffffff;font-size:13px;font-weight:bold;letter-spacing:.5px">MIServe · BISU Candijay MIS Office</td></tr>
+<tr><td style="padding:24px">
+<p style="margin:0 0 4px;font-size:12px;color:${o.urgent ? "#c94a4a" : "#5a46c7"};font-weight:bold">${esc(o.tag)}</p>
+<h1 style="margin:0 0 16px;font-size:20px;line-height:1.3">${esc(o.title)}</h1>
+<table role="presentation" cellpadding="0" cellspacing="0" style="font-size:14px;margin-bottom:16px">
+${o.rows.map(([k, v]) => `<tr><td style="padding:3px 16px 3px 0;color:#6b6880;white-space:nowrap">${esc(k)}</td><td style="padding:3px 0">${esc(v)}</td></tr>`).join("")}
+</table>
+${o.body}
+<a href="${esc(o.link)}" style="display:inline-block;background:#fcb101;color:#15112e;text-decoration:none;font-weight:bold;font-size:14px;padding:12px 20px;border-radius:10px">${esc(o.button)}</a>
+<p style="margin:20px 0 0;font-size:12px;color:#6b6880">${esc(o.note)}</p>
+</td></tr></table>
+<p style="font-size:11px;color:#8c89a0;margin:12px 0 0">You get this because you are MIS staff in MIServe.</p>
+</td></tr></table></body></html>`;
+}
+
+const appLink = (code: string | null) => `${(process.env.APP_URL || "").replace(/\/$/, "")}/requests/${code ?? ""}`;
+
+// ---- Requester messages waiting for an MIS reply ---------------------------
+
+/**
+ * Emails the requester's unanswered message(s) to the staff member who has the request
+ * (or all MIS staff). Sent right away when the message comes in, then again by
+ * sendMessageReminders until someone replies in MIServe.
+ */
+export async function emailRequesterMessage(ticketId: number, waitingMinutes?: number) {
+  if (!mailConfigured()) return;
+  const actor = alias(users, "msg_actor");
+  const e = schema.ticketEvents;
+  const [row] = await db
+    .select({
+      code: t.code,
+      subject: t.subject,
+      requesterName: t.requesterName,
+      assignedToId: t.assignedToId,
+      since: t.messageWaitingSince,
+      status: t.status,
+    })
+    .from(t)
+    .where(eq(t.id, ticketId))
+    .limit(1);
+  if (!row?.since || !OPEN_STATUSES.includes(row.status)) return;
+  const msgs = await db
+    .select({ body: e.body })
+    .from(e)
+    .leftJoin(actor, eq(e.actorId, actor.id))
+    .where(
+      and(
+        eq(e.ticketId, ticketId),
+        eq(e.type, "comment"),
+        eq(e.internal, false),
+        sql`(${e.actorId} is null or ${actor.role} = 'requester')`,
+        sql`${e.createdAt} >= ${row.since}`,
+      ),
+    )
+    .orderBy(e.createdAt)
+    .limit(10);
+  if (!msgs.length) return;
+  const to = (await staffFor(row.assignedToId)).map((s) => s.email).filter(realEmail);
+  if (!to.length) return;
+  const link = appLink(row.code);
+  const repeat = waitingMinutes != null;
+  const wait = repeat ? fmtWait(waitingMinutes) : "";
+  const who = row.requesterName ?? "The requester";
+  const text = [
+    repeat ? `${who} is still waiting for a reply (${wait}).` : `${who} sent a message.`,
+    `${row.code} ${row.subject}`,
+    "",
+    ...msgs.map((m) => `> ${m.body ?? ""}`),
+    "",
+    `Reply in MIServe (replying to this email does not reach them): ${link}`,
+  ].join("\n");
+  const body = msgs
+    .map(
+      (m) =>
+        `<p style="margin:0 0 10px;font-size:14px;line-height:1.55;white-space:pre-wrap;background:#f5f4fb;border-radius:10px;padding:12px 14px">${esc(m.body ?? "")}</p>`,
+    )
+    .join("");
+  await sendMail({
+    bcc: to,
+    subject: repeat ? `No reply yet (${wait}): ${row.code} ${row.subject}` : `Message from ${who}: ${row.code} ${row.subject}`,
+    text,
+    html: mailHtml({
+      tag: repeat ? `NO REPLY YET · ${wait} · ${row.code}` : `NEW MESSAGE · ${row.code}`,
+      urgent: repeat,
+      title: row.subject,
+      rows: [
+        ["From", who],
+        ["Ticket", row.code ?? ""],
+      ],
+      body: `${body}<div style="height:10px"></div>`,
+      button: "Reply in MIServe",
+      link,
+      note: "Reply on the request page. Replying to this email does not reach the requester.",
+    }),
+  });
+}
+
+/**
+ * Every MESSAGE_REMINDER_MINUTES (default 5) during office hours, emails MIS staff again
+ * about requester messages that still have no reply. 0 turns it off.
+ */
+export async function sendMessageReminders(now = new Date()) {
+  const minutes = Number(process.env.MESSAGE_REMINDER_MINUTES ?? 5);
+  if (!(minutes > 0) || !mailConfigured() || !inOfficeHours(now)) return 0;
+  const cutoff = new Date(now.getTime() - minutes * 60_000);
+  const due = await db
+    .update(t)
+    .set({ messageRemindedAt: now })
+    .where(
+      and(
+        sql`${t.messageWaitingSince} is not null`,
+        inArray(t.status, OPEN_STATUSES),
+        sql`coalesce(${t.messageRemindedAt}, ${t.messageWaitingSince}) <= ${cutoff}`,
+      ),
+    )
+    .returning({ id: t.id, since: t.messageWaitingSince });
+  for (const r of due) await emailRequesterMessage(r.id, Math.round((now.getTime() - r.since!.getTime()) / 60_000));
+  return due.length;
+}
+
+// ---- Requests needed on a set day ------------------------------------------
+
+/**
+ * The day before and on the day a request is needed (tickets.needed_on), while it's not
+ * done: a bell notice and an email to whoever has it (or all MIS staff). Once a day.
+ */
+export async function sendNeededReminders(now = new Date()) {
+  if (!inOfficeHours(now)) return 0;
+  const today = manilaDay(now);
+  const tomorrow = manilaDay(new Date(now.getTime() + 86_400_000));
+  const due = await db
+    .update(t)
+    .set({ neededRemindedOn: today })
+    .where(
+      and(
+        sql`${t.neededOn} between ${today} and ${tomorrow}`,
+        inArray(t.status, OPEN_STATUSES),
+        sql`(${t.neededRemindedOn} is null or ${t.neededRemindedOn} < ${today})`,
+      ),
+    )
+    .returning({
+      id: t.id,
+      code: t.code,
+      subject: t.subject,
+      neededOn: t.neededOn,
+      assignedToId: t.assignedToId,
+      requesterName: t.requesterName,
+      location: t.location,
+    });
+  for (const r of due) {
+    const staff = await staffFor(r.assignedToId);
+    if (staff.length) {
+      await db
+        .update(n)
+        .set({ readAt: now })
+        .where(and(eq(n.ticketId, r.id), eq(n.type, "scheduled"), isNull(n.readAt)));
+      await db.insert(n).values(staff.map((x) => ({ userId: x.id, ticketId: r.id, type: "scheduled" as const, actorName: r.requesterName })));
+    }
+    const to = staff.map((s) => s.email).filter(realEmail);
+    if (!to.length || !mailConfigured()) continue;
+    const when = r.neededOn === today ? "today" : "tomorrow";
+    const day = new Date(`${r.neededOn}T00:00:00+08:00`).toLocaleDateString("en-US", {
+      timeZone: "Asia/Manila",
+      weekday: "long",
+      month: "long",
+      day: "numeric",
+    });
+    const link = appLink(r.code);
+    await sendMail({
+      bcc: to,
+      subject: `Needed ${when} (${day}): ${r.code} ${r.subject}`,
+      text: [`Needed ${when}, ${day}, and not done yet:`, `${r.code} ${r.subject}`, `From: ${r.requesterName ?? "—"}`, "", link].join("\n"),
+      html: mailHtml({
+        tag: `NEEDED ${when.toUpperCase()} · ${r.code}`,
+        urgent: when === "today",
+        title: r.subject,
+        rows: [
+          ["Needed on", day],
+          ["From", r.requesterName ?? "—"],
+          ["Assigned", r.assignedToId ? "Yes" : "Not taken yet"],
+          ...(r.location ? ([["Location", r.location]] as [string, string][]) : []),
+        ],
+        body: "",
+        button: r.assignedToId ? "Open the request" : "Open and take this request",
+        link,
+        note: "The date was read from the request. If it's wrong, correct it on the request page.",
+      }),
     });
   }
   return due.length;
