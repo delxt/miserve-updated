@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { HandIcon, StarIcon } from "lucide-react";
 import { addComment, assignTicket, changeStatus, rateTicket, setNeededOn, setPriority, takeTicket, updateAction } from "@/app/actions/tickets";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -22,13 +22,18 @@ import {
 } from "@/components/ui/dialog";
 import { PRIORITIES, PRIORITY_LABELS, STATUS_LABELS, type Priority, type Status } from "@/lib/workflow";
 import { cn } from "@/lib/utils";
+import { focusReply } from "@/lib/open-reply";
 
 export function CommentForm({ code, staff, trackKey }: { code: string; staff: boolean; trackKey?: string }) {
   const ref = useRef<HTMLFormElement>(null);
   const [state, action] = useActionState(addComment, undefined);
   useActionToast(state, ref);
+  // Opened from "Take" (…#reply): go to the reply box.
+  useEffect(() => {
+    if (window.location.hash === "#reply") setTimeout(focusReply, 200);
+  }, []);
   return (
-    <form ref={ref} action={action} className="flex flex-col gap-3">
+    <form id="reply" ref={ref} action={action} className="flex scroll-mt-24 flex-col gap-3">
       <input type="hidden" name="code" value={code} />
       {trackKey && <input type="hidden" name="key" value={trackKey} />}
       <Label htmlFor="body">Add a reply</Label>
@@ -160,7 +165,10 @@ export function AssignForm({
   staff: { id: string; fullName: string; role: string; open?: number }[];
 }) {
   const [, action] = useActionState(withToast(assignTicket), undefined);
-  const [, take] = useActionState(withToast(takeTicket), undefined);
+  const [, take] = useActionState(
+    withToast(takeTicket, () => setTimeout(focusReply, 300)),
+    undefined,
+  );
 
   const takeButton = !current && (
     <form action={take}>

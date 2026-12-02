@@ -7,6 +7,7 @@ import { BellIcon, BellRingIcon, CheckCheckIcon, HandIcon, InboxIcon } from "luc
 import { toast } from "sonner";
 import { markRead } from "@/app/actions/notifications";
 import { takeTicket } from "@/app/actions/tickets";
+import { replyUrl } from "@/lib/open-reply";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
@@ -94,7 +95,12 @@ export function NotificationBell() {
       form.set("code", code);
       const res = await takeTicket(undefined, form);
       if (res?.error) toast.error(res.error);
-      else if (res?.ok) toast.success(res.ok);
+      else if (res?.ok) {
+        toast.success(res.ok);
+        // Straight to the request's messages.
+        setOpen(false);
+        router.push(replyUrl(code));
+      }
       await load();
       router.refresh();
     });
