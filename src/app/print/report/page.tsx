@@ -73,6 +73,11 @@ export default async function PrintReportPage({ searchParams }: PageProps<"/prin
     [TARGETS.response, perf.response.pct, `${perf.response.met} of ${perf.response.met + perf.response.missed} within 24 hours`],
     [TARGETS.resolution, perf.resolution.pct, `${perf.resolution.met} of ${perf.resolution.met + perf.resolution.missed} within 3 working days`],
     [TARGETS.network, perf.network.pct, `${perf.outages.length} outage(s) logged, ${Math.round(perf.network.downMinutes / 6) / 10} h down`],
+    [
+      TARGETS.maintenance,
+      perf.maintenance.pct,
+      perf.maintenance.quarters.map((q) => `${q.label.slice(0, 2)}: ${q.state === "done" ? "done" : q.state === "missed" ? "none" : "ongoing"}`).join(", "),
+    ],
   ] as const;
   const tech = techs.find((x) => x.id === f.techId);
   const toDay = new Date(f.range.to.getTime() - 1);
@@ -167,7 +172,7 @@ export default async function PrintReportPage({ searchParams }: PageProps<"/prin
               {targets.map(([t, v, basis]) => (
                 <tr key={t.text}>
                   <td>{t.text}</td>
-                  <td className="n">{t.goal}%</td>
+                  <td className="n">{"goalLabel" in t ? t.goalLabel : `${t.goal}%`}</td>
                   <td className="n">{pct(v)}</td>
                   <td>{basis}</td>
                   <td className={v === null ? "" : v >= t.goal ? "ok" : "no"}>{verdict(v, t.goal)}</td>

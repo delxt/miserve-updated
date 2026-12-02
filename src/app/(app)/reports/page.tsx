@@ -56,6 +56,7 @@ function BarList({ rows, empty = "No requests in this period." }: { rows: { key:
 function TargetLine({
   text,
   goal,
+  goalLabel,
   pct,
   detail,
   action,
@@ -63,6 +64,7 @@ function TargetLine({
 }: {
   text: string;
   goal: number;
+  goalLabel?: string;
   pct: number | null;
   detail: string;
   action?: React.ReactNode;
@@ -82,7 +84,7 @@ function TargetLine({
             <p className={cn("text-2xl font-bold", pct === null ? "text-muted-foreground" : met ? "text-emerald-700" : "text-red-700")}>
               {pct === null ? "—" : `${pct}%`}
             </p>
-            <p className="text-xs text-muted-foreground">target {goal}%</p>
+            <p className="text-xs text-muted-foreground">target {goalLabel ?? `${goal}%`}</p>
           </div>
           <span
             className={cn(
@@ -294,6 +296,27 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
                 ))}
               </ul>
             )}
+          </TargetLine>
+          <TargetLine
+            text={TARGETS.maintenance.text}
+            goal={TARGETS.maintenance.goal}
+            goalLabel={TARGETS.maintenance.goalLabel}
+            pct={perf.maintenance.pct}
+            detail={`${perf.maintenance.met} of ${perf.maintenance.met + perf.maintenance.missed} quarters with a visit done on the maintenance schedule${perf.maintenance.pending ? ` · ${perf.maintenance.pending} quarter not over yet` : ""}`}
+          >
+            <div className="mt-3 flex flex-wrap gap-2 text-xs">
+              {perf.maintenance.quarters.map((q) => (
+                <span
+                  key={q.label}
+                  className={cn(
+                    "rounded-full px-2.5 py-1 font-medium",
+                    q.state === "done" ? "bg-emerald-50 text-emerald-700" : q.state === "missed" ? "bg-red-50 text-red-700" : "bg-muted text-muted-foreground",
+                  )}
+                >
+                  {q.label} · {q.state === "done" ? "done" : q.state === "missed" ? "none" : "in progress"}
+                </span>
+              ))}
+            </div>
           </TargetLine>
         </ul>
       </Card>

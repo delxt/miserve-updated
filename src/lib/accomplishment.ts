@@ -4,7 +4,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { db, schema } from "@/db";
 import { parseRange } from "@/lib/report-range";
 import { STATUSES, type Status } from "@/lib/workflow";
-import { networkAvailability, resolutionTarget, responseTarget } from "@/lib/targets";
+import { networkAvailability, quarterlyMaintenance, resolutionTarget, responseTarget } from "@/lib/targets";
 
 /**
  * The MIS Accomplishment Report from the original MIServe: requests filed in a period,
@@ -145,11 +145,11 @@ export async function getSignatories(): Promise<Signatories> {
  * plus the network outages that touch the period.
  */
 export async function performanceTargets(f: ReportFilters) {
-  const { networkOutages, ticketEvents } = schema;
+  const { networkOutages, ticketEvents, maintenanceGrid } = schema;
   const conds: SQL[] = [gte(tickets.createdAt, f.range.from), lt(tickets.createdAt, f.range.to)];
   if (f.techId) conds.push(eq(tickets.assignedToId, f.techId));
   const toDate = (v: unknown) => (v ? new Date(v as string) : null);
-  const [rows, outages] = await Promise.all([
+  const [rows, outages, visits] = await Promise.all([
     db
       .select({
         createdAt: tickets.createdAt,
@@ -184,12 +184,17 @@ export async function performanceTargets(f: ReportFilters) {
         ),
       )
       .orderBy(desc(networkOutages.startedAt)),
+    db
+      .selectDistinct({ year: maintenanceGrid.year, month: maintenanceGrid.month })
+      .from(maintenanceGrid)
+      .where(eq(maintenanceGrid.status, "done")),
   ]);
   const now = new Date();
   return {
     response: responseTarget(rows, now),
     resolution: resolutionTarget(rows, now),
     network: networkAvailability(outages, f.range.from, f.range.to, now),
+    maintenance: quarterlyMaintenance(visits, f.range.from, f.range.to, now),
     outages,
   };
 }

@@ -1,8 +1,9 @@
 /**
  * Office performance targets (OPCR, Output 1: ICT Technical Support and Infrastructure):
- *   1. Respond to ≥95% of tickets within 24 hours from receipt.
- *   2. Resolve ≥90% of reported issues within 3 working days from receipt.
- *   3. Keep ≥95% campus network availability.
+ *   1. Respond to ≥80% of tickets within 24 hours from receipt.
+ *   2. Resolve ≥85% of reported issues within 3 working days from receipt.
+ *   3. Keep ≥98% campus network availability.
+ *   4. Conduct preventive maintenance every quarter (4 activities a year, 100%).
  * Pure helpers (no database), unit tested in targets.test.ts.
  *
  * Working days are Monday–Friday in Manila time. Holidays are not known to the system,
@@ -10,9 +11,10 @@
  */
 
 export const TARGETS = {
-  response: { goal: 95, text: "Respond to at least 95% of ICT service tickets recorded in MIServe within 24 hours from receipt." },
-  resolution: { goal: 90, text: "Resolve at least 90% of reported ICT issues within three working days from receipt of the service request." },
-  network: { goal: 95, text: "Maintain at least 95% campus network availability." },
+  response: { goal: 80, text: "Respond to at least 80% of ICT service tickets within 24 hours." },
+  resolution: { goal: 85, text: "Resolve at least 85% of reported ICT issues within three working days." },
+  network: { goal: 98, text: "Maintain at least 98% campus network availability." },
+  maintenance: { goal: 100, text: "Conduct quarterly preventive maintenance.", goalLabel: "4 activities (100%)" },
 } as const;
 
 const HOUR = 3_600_000;
@@ -125,4 +127,43 @@ export function networkAvailability(
     downMinutes: Math.round(down / 60_000),
     periodMinutes: Math.round(period / 60_000),
   };
+}
+
+/**
+ * Target 4: a preventive maintenance activity in every quarter. A quarter counts as done
+ * when at least one office visit in it is marked done on the maintenance schedule. Only
+ * quarters that overlap the period count; one that isn't over yet and has no visit done
+ * is pending, not missed.
+ */
+export function quarterlyMaintenance(
+  doneVisits: { year: number; month: number }[],
+  from: Date,
+  to: Date,
+  now: Date,
+): TargetResult & { quarters: { label: string; state: "done" | "missed" | "pending" }[] } {
+  const done = new Set(doneVisits.map((v) => `${v.year}-${Math.ceil(v.month / 3)}`));
+  // Quarters in Manila time, from the one holding `from` to the one holding the period's last moment.
+  const ym = (d: Date) => {
+    const x = new Date(d.getTime() + MANILA);
+    return [x.getUTCFullYear(), Math.floor(x.getUTCMonth() / 3) + 1] as const;
+  };
+  let [y, q] = ym(from);
+  const [y2, q2] = ym(new Date(to.getTime() - 1));
+  const quarters: { label: string; state: "done" | "missed" | "pending" }[] = [];
+  let met = 0;
+  let missed = 0;
+  let pending = 0;
+  while (y < y2 || (y === y2 && q <= q2)) {
+    const ends = Date.UTC(q === 4 ? y + 1 : y, q === 4 ? 0 : q * 3, 1) - MANILA;
+    const state = done.has(`${y}-${q}`) ? "done" : now.getTime() >= ends ? "missed" : "pending";
+    if (state === "done") met++;
+    else if (state === "missed") missed++;
+    else pending++;
+    quarters.push({ label: `Q${q} ${y}`, state });
+    if (++q > 4) {
+      q = 1;
+      y++;
+    }
+  }
+  return { ...result(met, missed, pending), quarters };
 }

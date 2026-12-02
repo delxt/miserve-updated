@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addWorkingDays, networkAvailability, resolutionTarget, responseTarget, type TargetRow } from "./targets";
+import { addWorkingDays, networkAvailability, quarterlyMaintenance, resolutionTarget, responseTarget, type TargetRow } from "./targets";
 
 // Manila time helper: m("2026-12-04 10:00") → that wall-clock time in Manila.
 const m = (s: string) => new Date(s.replace(" ", "T") + ":00+08:00");
@@ -83,5 +83,23 @@ describe("networkAvailability", () => {
   });
   it("is 100% with no outages", () => {
     expect(networkAvailability([], from, to, m("2026-12-20 00:00")).pct).toBe(100);
+  });
+});
+
+describe("quarterlyMaintenance", () => {
+  const year = [m("2026-01-01 00:00"), m("2027-01-01 00:00")] as const;
+  it("counts a quarter once it has a done visit; an unfinished quarter is pending", () => {
+    const r = quarterlyMaintenance([{ year: 2026, month: 1 }, { year: 2026, month: 2 }, { year: 2026, month: 4 }], ...year, m("2026-12-03 10:00"));
+    expect(r.quarters.map((q) => q.state)).toEqual(["done", "done", "missed", "pending"]);
+    expect(r.pct).toBe(66.7);
+  });
+  it("is 100% when every quarter has a visit", () => {
+    const visits = [3, 6, 9, 12].map((month) => ({ year: 2026, month }));
+    expect(quarterlyMaintenance(visits, ...year, m("2027-01-05 10:00")).pct).toBe(100);
+  });
+  it("only looks at quarters inside the period", () => {
+    const r = quarterlyMaintenance([], m("2026-11-01 00:00"), m("2026-12-01 00:00"), m("2026-12-03 10:00"));
+    expect(r.quarters.map((q) => q.label)).toEqual(["Q4 2026"]);
+    expect(r.pct).toBeNull();
   });
 });
