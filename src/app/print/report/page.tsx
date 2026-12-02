@@ -79,6 +79,17 @@ export default async function PrintReportPage({ searchParams }: PageProps<"/prin
       perf.maintenance.pct,
       perf.maintenance.quarters.map((q) => `${q.label.slice(0, 2)}: ${q.state === "done" ? "done" : `${q.done}/${q.total} visits${q.state === "pending" ? " (ongoing)" : ""}`}`).join(", "),
     ],
+    [
+      TARGETS.automation,
+      perf.automation.pct,
+      perf.recurring.length
+        ? `${perf.automation.met} of ${perf.recurring.length} reports automated` +
+          perf.recurring
+            .filter((r) => r.automatedOn)
+            .map((r) => `; ${r.name}${r.system ? ` (${r.system})` : ""}${r.notes ? `: ${r.notes}` : ""}`)
+            .join("")
+        : "No reports listed",
+    ],
   ] as const;
   const tech = techs.find((x) => x.id === f.techId);
   const toDay = new Date(f.range.to.getTime() - 1);

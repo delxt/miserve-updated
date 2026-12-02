@@ -519,3 +519,20 @@ export type Ticket = typeof tickets.$inferSelect;
 export type TicketStatus = (typeof ticketStatus.enumValues)[number];
 export type TicketPriority = (typeof ticketPriority.enumValues)[number];
 export type UserRole = (typeof userRole.enumValues)[number];
+
+/**
+ * Recurring MIS-generated institutional reports identified for automation (OPCR target:
+ * automate at least 60%). A report counts as automated from `automatedOn`.
+ */
+export const recurringReports = pgTable("recurring_reports", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  // when it became automated; null = not automated yet
+  automatedOn: date("automated_on"),
+  // the system that produces it now, e.g. "BISUOne"
+  system: text("system"),
+  // what was done / how it helps (printed in the report)
+  notes: text("notes"),
+  createdById: uuid("created_by_id").references(() => users.id),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});

@@ -20,6 +20,7 @@ import { fmtDate, fmtDateTime, fmtHours } from "@/lib/format";
 import { TARGETS } from "@/lib/targets";
 import { CHARTER_CLASSES, CHARTER_DAYS, CHARTER_LABELS, type CharterClass } from "@/lib/urgency";
 import { DeleteOutage, OutageDialog } from "@/components/outage-controls";
+import { DeleteRecurringReport, RecurringReportDialog } from "@/components/recurring-report-controls";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/page-header";
 import { NativeSelect } from "@/components/form-dialog";
@@ -324,6 +325,42 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
                 </span>
               ))}
             </div>
+          </TargetLine>
+          <TargetLine
+            text={TARGETS.automation.text}
+            goal={TARGETS.automation.goal}
+            pct={perf.automation.pct}
+            detail={
+              perf.recurring.length
+                ? `${perf.automation.met} of ${perf.recurring.length} identified recurring report${perf.recurring.length === 1 ? "" : "s"} automated by the end of the period`
+                : "List the recurring reports the MIS office produces, then mark the ones a system now generates."
+            }
+            action={<RecurringReportDialog />}
+          >
+            {perf.recurring.length > 0 && (
+              <ul className="mt-3 divide-y divide-border rounded-lg border border-border text-sm">
+                {perf.recurring.map((r) => (
+                  <li key={r.id} className="flex items-center gap-3 px-3 py-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium">{r.name}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {r.automatedOn ? (
+                          <span className="font-semibold text-emerald-700">
+                            Automated {fmtDate(new Date(`${r.automatedOn}T00:00:00+08:00`))}
+                            {r.system ? ` · ${r.system}` : ""}
+                          </span>
+                        ) : (
+                          <span className="font-semibold text-amber-700">Not automated yet</span>
+                        )}
+                        {r.notes ? ` · ${r.notes}` : ""}
+                      </p>
+                    </div>
+                    <RecurringReportDialog report={r} />
+                    <DeleteRecurringReport id={r.id} />
+                  </li>
+                ))}
+              </ul>
+            )}
           </TargetLine>
         </ul>
       </Card>

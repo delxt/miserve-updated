@@ -16,6 +16,7 @@ export const TARGETS = {
   resolution: { goal: 85, text: "Resolve at least 85% of reported ICT issues within three working days (or the Citizen's Charter time of the request type)." },
   network: { goal: 98, text: "Maintain at least 98% campus network availability." },
   maintenance: { goal: 100, text: "Conduct quarterly preventive maintenance.", goalLabel: "4 activities (100%)" },
+  automation: { goal: 60, text: "Automate at least 60% of identified recurring MIS-generated institutional reports." },
 } as const;
 
 const HOUR = 3_600_000;
@@ -211,4 +212,13 @@ export function quarterlyMaintenance(
   }
   const all = met + missed + pending;
   return { met, missed, pending, pct: met + missed ? Math.round((met / all) * 1000) / 10 : null, quarters };
+}
+
+/**
+ * Target 5: share of the identified recurring reports that are automated by the end of
+ * the period ("2026-12-31" style dates). Nothing identified yet → null.
+ */
+export function automationTarget(reports: { automatedOn: string | null }[], periodEnd: string): TargetResult {
+  const met = reports.filter((r) => r.automatedOn && r.automatedOn <= periodEnd).length;
+  return result(met, reports.length - met, 0);
 }

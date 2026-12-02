@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addWeekdayHours, addWorkingDays, networkAvailability, quarterlyMaintenance, resolutionTarget, responseTarget, type TargetRow } from "./targets";
+import { addWeekdayHours, addWorkingDays, automationTarget, networkAvailability, quarterlyMaintenance, resolutionTarget, responseTarget, type TargetRow } from "./targets";
 
 // Manila time helper: m("2026-12-04 10:00") → that wall-clock time in Manila.
 const m = (s: string) => new Date(s.replace(" ", "T") + ":00+08:00");
@@ -141,4 +141,13 @@ describe("addWeekdayHours", () => {
     const r = responseTarget([row({ createdAt: m("2026-12-04 16:00"), firstResponseAt: m("2026-12-07 09:00") })], m("2026-12-10 12:00"));
     expect(r.met).toBe(1);
   });
+});
+
+describe("automationTarget", () => {
+  it("counts reports automated by the end of the period", () => {
+    const reps = [{ automatedOn: "2026-03-01" }, { automatedOn: "2027-02-01" }, { automatedOn: null }];
+    expect(automationTarget(reps, "2026-12-31")).toMatchObject({ met: 1, missed: 2, pct: 33.3 });
+    expect(automationTarget(reps, "2027-12-31").pct).toBe(66.7);
+  });
+  it("is null when no reports are listed", () => expect(automationTarget([], "2026-12-31").pct).toBeNull());
 });

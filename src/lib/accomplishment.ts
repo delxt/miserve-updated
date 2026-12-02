@@ -4,7 +4,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { db, schema } from "@/db";
 import { parseRange } from "@/lib/report-range";
 import { STATUSES, type Status } from "@/lib/workflow";
-import { networkAvailability, quarterlyMaintenance, resolutionTarget, responseTarget } from "@/lib/targets";
+import { automationTarget, networkAvailability, quarterlyMaintenance, resolutionTarget, responseTarget } from "@/lib/targets";
 import { CHARTER_CLASSES, CHARTER_DAYS, charterClassOf, type CharterClass } from "@/lib/urgency";
 
 /**
@@ -146,11 +146,11 @@ export async function getSignatories(): Promise<Signatories> {
  * plus the network outages that touch the period.
  */
 export async function performanceTargets(f: ReportFilters) {
-  const { networkOutages, ticketEvents, maintenanceGrid, categories } = schema;
+  const { networkOutages, ticketEvents, maintenanceGrid, categories, recurringReports } = schema;
   const conds: SQL[] = [gte(tickets.createdAt, f.range.from), lt(tickets.createdAt, f.range.to)];
   if (f.techId) conds.push(eq(tickets.assignedToId, f.techId));
   const toDate = (v: unknown) => (v ? new Date(v as string) : null);
-  const [raw, outages, visits, cats] = await Promise.all([
+  const [raw, outages, visits, cats, recurring] = await Promise.all([
     db
       .select({
         createdAt: tickets.createdAt,
@@ -191,6 +191,7 @@ export async function performanceTargets(f: ReportFilters) {
       .select({ year: maintenanceGrid.year, month: maintenanceGrid.month, status: maintenanceGrid.status })
       .from(maintenanceGrid),
     db.select({ id: categories.id, name: categories.name, charterClass: categories.charterClass }).from(categories),
+    db.select().from(recurringReports).orderBy(asc(recurringReports.name)),
   ]);
   // Each request's Citizen's Charter class, from its ticked types (else its main type).
   const catName = new Map(cats.map((c) => [c.id, c.name]));
@@ -212,6 +213,9 @@ export async function performanceTargets(f: ReportFilters) {
     resolution: { ...resolutionTarget(rows, now), byClass },
     network: networkAvailability(outages, f.range.from, f.range.to, now),
     maintenance: quarterlyMaintenance(visits, f.range.from, f.range.to, now),
+    // Period end as a Manila date ("2026-12-31").
+    automation: automationTarget(recurring, new Date(f.range.to.getTime() - 1 + 8 * 3_600_000).toISOString().slice(0, 10)),
+    recurring,
     outages,
   };
 }
