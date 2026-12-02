@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addWorkingDays, networkAvailability, quarterlyMaintenance, resolutionTarget, responseTarget, type TargetRow } from "./targets";
+import { addWeekdayHours, addWorkingDays, networkAvailability, quarterlyMaintenance, resolutionTarget, responseTarget, type TargetRow } from "./targets";
 
 // Manila time helper: m("2026-12-04 10:00") → that wall-clock time in Manila.
 const m = (s: string) => new Date(s.replace(" ", "T") + ":00+08:00");
@@ -119,5 +119,26 @@ describe("resolutionTarget with charter time", () => {
     const rows = [row({ createdAt: m("2026-12-03 10:00"), completedAt: m("2026-12-11 10:00"), days: 7 })];
     expect(resolutionTarget(rows, m("2026-12-20 10:00")).met).toBe(1);
     expect(resolutionTarget([{ ...rows[0], days: 3 }], m("2026-12-20 10:00")).missed).toBe(1);
+  });
+});
+
+describe("addWeekdayHours", () => {
+  it("adds plain hours on weekdays", () => {
+    expect(addWeekdayHours(m("2026-12-01 09:00"), 24)).toEqual(m("2026-12-02 09:00"));
+  });
+  it("skips Saturday and Sunday", () => {
+    // Friday 17:00 + 24 h → Monday 17:00
+    expect(addWeekdayHours(m("2026-12-04 17:00"), 24)).toEqual(m("2026-12-07 17:00"));
+  });
+  it("starts the clock on Monday when filed on a weekend", () => {
+    expect(addWeekdayHours(m("2026-12-05 10:00"), 24)).toEqual(m("2026-12-08 00:00"));
+  });
+  it("a Thursday-midnight filing runs into Monday, not Saturday", () => {
+    // Thu 00:00 + 48 h = Sat 00:00 → weekend skipped → Mon 00:00
+    expect(addWeekdayHours(m("2026-12-03 00:00"), 48)).toEqual(m("2026-12-07 00:00"));
+  });
+  it("a Friday filing answered Monday morning is on time", () => {
+    const r = responseTarget([row({ createdAt: m("2026-12-04 16:00"), firstResponseAt: m("2026-12-07 09:00") })], m("2026-12-10 12:00"));
+    expect(r.met).toBe(1);
   });
 });

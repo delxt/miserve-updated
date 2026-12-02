@@ -268,7 +268,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
             text={TARGETS.response.text}
             goal={TARGETS.response.goal}
             pct={perf.response.pct}
-            detail={`${perf.response.met} of ${perf.response.met + perf.response.missed} answered within 24 hours${perf.response.pending ? ` · ${perf.response.pending} not yet due` : ""}`}
+            detail={`${perf.response.met} of ${perf.response.met + perf.response.missed} answered within 24 hours (Mon–Fri)${perf.response.pending ? ` · ${perf.response.pending} not yet due` : ""}`}
           />
           <TargetLine
             text={TARGETS.resolution.text}

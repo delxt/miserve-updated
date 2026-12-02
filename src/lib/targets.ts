@@ -12,7 +12,7 @@
  */
 
 export const TARGETS = {
-  response: { goal: 80, text: "Respond to at least 80% of ICT service tickets within 24 hours." },
+  response: { goal: 80, text: "Respond to at least 80% of ICT service tickets within 24 hours (Saturdays and Sundays not counted)." },
   resolution: { goal: 85, text: "Resolve at least 85% of reported ICT issues within three working days (or the Citizen's Charter time of the request type)." },
   network: { goal: 98, text: "Maintain at least 98% campus network availability." },
   maintenance: { goal: 100, text: "Conduct quarterly preventive maintenance.", goalLabel: "4 activities (100%)" },
@@ -30,6 +30,33 @@ export function addWorkingDays(from: Date, n: number) {
     t += DAY;
     const wd = new Date(t).getUTCDay();
     if (wd !== 0 && wd !== 6) added++;
+  }
+  return new Date(t - MANILA);
+}
+
+const isWeekend = (manilaMs: number) => {
+  const wd = new Date(manilaMs).getUTCDay();
+  return wd === 0 || wd === 6;
+};
+
+/**
+ * The moment `hours` of weekday time (Mon–Fri, Manila) after `from`: Saturday and Sunday
+ * don't count, so a request filed Friday 5 PM has until Monday 5 PM for 24 hours.
+ */
+export function addWeekdayHours(from: Date, hours: number) {
+  let t = from.getTime() + MANILA;
+  let left = hours * HOUR;
+  while (true) {
+    const dayEnd = (Math.floor(t / DAY) + 1) * DAY;
+    if (isWeekend(t)) {
+      t = dayEnd;
+      continue;
+    }
+    if (left <= 0) break;
+    const step = Math.min(left, dayEnd - t);
+    t += step;
+    left -= step;
+    if (left <= 0 && t < dayEnd) break;
   }
   return new Date(t - MANILA);
 }
@@ -61,13 +88,16 @@ const result = (met: number, missed: number, pending: number): TargetResult => (
   pct: met + missed ? Math.round((met / (met + missed)) * 1000) / 10 : null,
 });
 
-/** Target 1: first response within 24 hours. Requests cancelled before anyone responded are left out. */
+/**
+ * Target 1: first response within 24 hours, not counting Saturday and Sunday.
+ * Requests cancelled before anyone responded are left out.
+ */
 export function responseTarget(rows: TargetRow[], now: Date): TargetResult {
   let met = 0;
   let missed = 0;
   let pending = 0;
   for (const r of rows) {
-    const due = r.createdAt.getTime() + 24 * HOUR;
+    const due = addWeekdayHours(r.createdAt, 24).getTime();
     if (r.firstResponseAt) {
       if (r.firstResponseAt.getTime() <= due) met++;
       else missed++;
