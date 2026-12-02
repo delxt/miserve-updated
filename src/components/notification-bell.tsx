@@ -14,8 +14,9 @@ import { cn } from "@/lib/utils";
 
 type Item = {
   id: number;
-  type: "new_request" | "assigned" | "reminder" | "scheduled";
+  type: "new_request" | "assigned" | "reminder" | "scheduled" | "update";
   actorName: string | null;
+  body: string | null;
   readAt: string | null;
   createdAt: string;
   code: string;
@@ -27,7 +28,29 @@ type Item = {
 type Waiting = { code: string; subject: string; requesterName: string | null; createdAt: string; priority: string };
 type Data = { items: Item[]; unread: number; me: string; waiting: Waiting[] };
 
-const POLL_MS = 30_000;
+// Live updates wake the bell at once; this is only a fallback.
+const POLL_MS = 60_000;
+
+const titleOf = (i: Item) =>
+  i.type === "new_request"
+    ? "New MIS request"
+    : i.type === "reminder"
+      ? "Still waiting to be taken"
+      : i.type === "scheduled"
+        ? "Needed soon"
+        : i.type === "update"
+          ? "Update on your request"
+          : "Request assigned to you";
+const tagOf = (i: Item) =>
+  i.type === "new_request"
+    ? "New request"
+    : i.type === "reminder"
+      ? "Still waiting"
+      : i.type === "scheduled"
+        ? "Needed soon"
+        : i.type === "update"
+          ? "Update"
+          : "Assigned to you";
 const OPEN = ["pending", "assigned", "in_progress", "on_hold"];
 
 function ago(iso: string) {
@@ -43,7 +66,7 @@ function ago(iso: string) {
  * shows a desktop notification for new ones (when allowed), and lets a free staff
  * member take an unassigned request straight from the list.
  */
-export function NotificationBell() {
+export function NotificationBell({ staff = true }: { staff?: boolean }) {
   const router = useRouter();
   const [data, setData] = useState<Data | null>(null);
   const [open, setOpen] = useState(false);
@@ -59,9 +82,8 @@ export function NotificationBell() {
     if (seen.current !== null && newest > seen.current) {
       const fresh = next.items.filter((i) => i.id > seen.current! && !i.readAt);
       for (const i of fresh.slice(0, 3)) {
-        const title =
-          i.type === "new_request" ? "New MIS request" : i.type === "reminder" ? "Still waiting to be taken" : i.type === "scheduled" ? "Needed soon" : "Request assigned to you";
-        const body = `${i.code} · ${i.subject}${i.actorName ? ` — ${i.actorName}` : ""}`;
+        const title = titleOf(i);
+        const body = i.type === "update" && i.body ? `${i.code} · ${i.body}` : `${i.code} · ${i.subject}${i.actorName ? ` — ${i.actorName}` : ""}`;
         toast(title, { description: body, action: { label: "Open", onClick: () => router.push(`/requests/${i.code}`) } });
         if (typeof Notification !== "undefined" && Notification.permission === "granted" && document.hidden) {
           const note = new Notification(title, { body, tag: `miserve-${i.id}` });
@@ -82,10 +104,19 @@ export function NotificationBell() {
     const timer = setInterval(() => !document.hidden && load(), POLL_MS);
     const onVisible = () => !document.hidden && load();
     document.addEventListener("visibilitychange", onVisible);
+    // Something changed (live update): re-read at once.
+    let wait: ReturnType<typeof setTimeout> | undefined;
+    const onLive = () => {
+      clearTimeout(wait);
+      wait = setTimeout(load, 300);
+    };
+    window.addEventListener("miserve:live", onLive);
     return () => {
       clearTimeout(first);
+      clearTimeout(wait);
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("miserve:live", onLive);
     };
   }, [load]);
 
@@ -145,7 +176,7 @@ export function NotificationBell() {
             </Button>
           )}
         </div>
-        {perm === "default" && (
+        {staff && perm === "default" && (
           <button
             type="button"
             onClick={async () => setPerm(await Notification.requestPermission())}
@@ -206,13 +237,19 @@ export function NotificationBell() {
                     className="block hover:underline"
                   >
                     <span className="block text-xs font-semibold text-brand-purple">
-                      {i.type === "new_request" ? "New request" : i.type === "reminder" ? "Still waiting" : i.type === "scheduled" ? "Needed soon" : "Assigned to you"} · {i.code}
+                      {tagOf(i)} · {i.code}
                     </span>
-                    <span className="line-clamp-2 text-sm font-medium text-foreground">{i.subject}</span>
+                    <span className="line-clamp-2 text-sm font-medium text-foreground">{i.type === "update" && i.body ? i.body : i.subject}</span>
                   </Link>
                   <p className="mt-0.5 text-xs text-muted-foreground">
-                    {i.type === "assigned" ? `By ${i.actorName ?? "an admin"}` : `From ${i.actorName ?? "a requester"}`} · {ago(i.createdAt)}
+                    {i.type === "update"
+                      ? i.subject
+                      : i.type === "assigned"
+                        ? `By ${i.actorName ?? "an admin"}`
+                        : `From ${i.actorName ?? "a requester"}`}{" "}
+                    · {ago(i.createdAt)}
                   </p>
+                  {staff && (
                   <div className="mt-2">
                     {free ? (
                       <Button size="sm" variant="gold" onClick={() => take(i.code)} disabled={busy}>
@@ -226,6 +263,7 @@ export function NotificationBell() {
                       <span className="text-xs text-muted-foreground">Closed</span>
                     )}
                   </div>
+                  )}
                 </div>
               </li>
             );
@@ -234,11 +272,11 @@ export function NotificationBell() {
         </div>
         <div className="border-t px-4 py-2.5 text-right">
           <Link
-            href="/requests?scope=unassigned"
+            href={staff ? "/requests?scope=unassigned" : "/requests"}
             onClick={() => setOpen(false)}
             className="text-sm font-semibold text-brand-purple hover:underline"
           >
-            See all unassigned requests
+            {staff ? "See all unassigned requests" : "See my requests"}
           </Link>
         </div>
       </PopoverContent>

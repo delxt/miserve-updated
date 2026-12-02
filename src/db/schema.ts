@@ -426,7 +426,7 @@ export const ticketReads = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.ticketId] })],
 );
 
-export const notificationType = pgEnum("notification_type", ["new_request", "assigned", "reminder", "scheduled"]);
+export const notificationType = pgEnum("notification_type", ["new_request", "assigned", "reminder", "scheduled", "update"]);
 
 /** In-app notices for MIS staff (new requests, requests assigned to them). */
 export const notifications = pgTable(
@@ -442,6 +442,8 @@ export const notifications = pgTable(
     type: notificationType("type").notNull(),
     // Who caused it (the requester's name, or the admin who assigned it).
     actorName: text("actor_name"),
+    // For requester notices ("update"): what happened, in one sentence.
+    body: text("body"),
     readAt: ts("read_at"),
     createdAt: ts("created_at").notNull().defaultNow(),
   },

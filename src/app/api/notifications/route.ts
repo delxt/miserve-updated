@@ -2,11 +2,11 @@ import { getCurrentUser } from "@/lib/auth";
 import { listNotifications, waitingRequests } from "@/lib/notifications";
 import { isStaff } from "@/lib/workflow";
 
-/** The bell polls this: latest notices and the unread count for the signed-in staff member. */
+/** The bell reads this: latest notices and the unread count for the signed-in user. */
 export async function GET() {
   const user = await getCurrentUser();
-  if (!user || !isStaff(user.role)) return Response.json({ items: [], unread: 0 }, { status: 401 });
-  const [data, waiting] = await Promise.all([listNotifications(user.id), waitingRequests()]);
+  if (!user) return Response.json({ items: [], unread: 0 }, { status: 401 });
+  const [data, waiting] = await Promise.all([listNotifications(user.id), isStaff(user.role) ? waitingRequests() : []]);
   return Response.json(
     {
       unread: data.unread,

@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath } from "@/lib/live";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import type { ActionState } from "@/lib/action-state";

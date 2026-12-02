@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath } from "@/lib/live";
 import { and, eq, max } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";

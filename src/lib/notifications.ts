@@ -7,6 +7,7 @@ import { trackingKey, trackingUrl } from "@/lib/guest";
 import { esc, mailConfigured, sendMail } from "@/lib/mailer";
 import { describeTypes } from "@/lib/request-types";
 import { manilaDay } from "@/lib/needed-date";
+import { publish } from "@/lib/live";
 
 const { notifications: n, tickets: t, users } = schema;
 const assignee = alias(users, "notif_assignee");
@@ -40,6 +41,7 @@ export async function listNotifications(userId: string, limit = 15) {
         id: n.id,
         type: n.type,
         actorName: n.actorName,
+        body: n.body,
         readAt: n.readAt,
         createdAt: n.createdAt,
         code: t.code,
@@ -257,6 +259,7 @@ export async function sendReminders(now = new Date()) {
         .set({ readAt: now })
         .where(and(eq(n.ticketId, r.id), inArray(n.type, ["new_request", "reminder"]), isNull(n.readAt)));
       await db.insert(n).values(staff.map((x) => ({ userId: x.id, ticketId: r.id, type: "reminder" as const, actorName: r.requesterName })));
+      publish({ userIds: staff.map((x) => x.id) });
     }
     await emailNewRequest(r.id, null, {
       reminder: true,
@@ -460,6 +463,7 @@ export async function sendNeededReminders(now = new Date()) {
         .set({ readAt: now })
         .where(and(eq(n.ticketId, r.id), eq(n.type, "scheduled"), isNull(n.readAt)));
       await db.insert(n).values(staff.map((x) => ({ userId: x.id, ticketId: r.id, type: "scheduled" as const, actorName: r.requesterName })));
+      publish({ userIds: staff.map((x) => x.id) });
     }
     const to = staff.map((s) => s.email).filter(realEmail);
     if (!to.length || !mailConfigured()) continue;
@@ -514,13 +518,27 @@ async function emailRequester(
   ticketId: number,
   m: { subject: string; tag: string; line: string; note?: string | null; noteTitle?: string; urgent?: boolean },
 ) {
-  if (!mailConfigured()) return;
   const [row] = await db
-    .select({ id: t.id, code: t.code, subject: t.subject, status: t.status, createdAt: t.createdAt, email: t.requesterEmail, name: t.requesterName })
+    .select({
+      id: t.id,
+      code: t.code,
+      subject: t.subject,
+      status: t.status,
+      createdAt: t.createdAt,
+      email: t.requesterEmail,
+      name: t.requesterName,
+      requesterId: t.requesterId,
+    })
     .from(t)
     .where(eq(t.id, ticketId))
     .limit(1);
-  if (!row?.email || !realEmail(row.email)) return;
+  if (!row) return;
+  // Requesters with an account also get it on their bell, right away.
+  if (row.requesterId) {
+    await db.insert(n).values({ userId: row.requesterId, ticketId, type: "update", body: m.line });
+    publish({ userIds: [row.requesterId] });
+  }
+  if (!mailConfigured() || !row.email || !realEmail(row.email)) return;
   const base = (process.env.APP_URL || "").replace(/\/$/, "");
   const link = `${base}${trackingUrl(row.code!, trackingKey(row))}`;
   const label = STATUS_LABELS[row.status];

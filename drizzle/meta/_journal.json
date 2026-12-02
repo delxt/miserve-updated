@@ -127,6 +127,13 @@
       "when": 1796242921650,
       "tag": "0017_request_reminders",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796249456492,
+      "tag": "0018_live_notices",
+      "breakpoints": true
     }
   ]
 }

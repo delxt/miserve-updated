@@ -17,6 +17,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { StatusSteps } from "../status-steps";
 import { CopyLink } from "./copy-link";
+import { LiveUpdates } from "@/components/live-updates";
 
 export const metadata: Metadata = { title: "Your request", robots: { index: false } };
 
@@ -50,6 +51,7 @@ export default async function TrackTicketPage({ params, searchParams }: PageProp
 
   return (
     <PublicShell>
+      <LiveUpdates query={`?code=${encodeURIComponent(t.code!)}&key=${encodeURIComponent(key)}`} />
       <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-10">
         {isNew && (
           <Card className="border-emerald-200 bg-emerald-50/60">

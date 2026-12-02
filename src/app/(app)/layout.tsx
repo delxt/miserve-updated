@@ -11,6 +11,7 @@ import { initials } from "@/lib/format";
 import { navBadges } from "@/lib/nav-badges";
 import { isStaff } from "@/lib/workflow";
 import { NotificationBell } from "@/components/notification-bell";
+import { LiveUpdates } from "@/components/live-updates";
 
 const ROLE_LABEL = { requester: "Requester", technician: "MIS Technician", admin: "Administrator" } as const;
 
@@ -36,7 +37,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <Logo />
           </Link>
           <div className="ml-auto flex items-center gap-3">
-            {isStaff(user.role) && <NotificationBell />}
+            <NotificationBell staff={isStaff(user.role)} />
             <div className="hidden text-right sm:block">
               <p className="text-sm leading-tight font-semibold">{user.fullName}</p>
               <p className="text-xs text-muted-foreground">{ROLE_LABEL[user.role]}</p>
@@ -49,6 +50,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <SignOutButton />
           </div>
         </header>
+        <LiveUpdates />
         <main className="relative flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
           <div className="page-enter mx-auto max-w-360">{children}</div>
         </main>
