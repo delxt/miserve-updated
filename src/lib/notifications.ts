@@ -509,46 +509,45 @@ const STATUS_MAIL: Partial<Record<Status, { tag: string; line: (staff: string) =
   cancelled: { tag: "CANCELLED", line: () => "Your request was cancelled.", urgent: true },
 };
 
-/**
- * Emails the requester when MIS takes their request or changes its status (in progress,
- * on hold, resolved, closed, cancelled), with a link to their request page.
- */
-export async function emailRequesterStatus(ticketId: number, to: Status, staffName: string, note?: string | null) {
-  const what = STATUS_MAIL[to];
-  if (!what || !mailConfigured()) return;
+/** One email to the requester about their request, with a link to their request page. */
+async function emailRequester(
+  ticketId: number,
+  m: { subject: string; tag: string; line: string; note?: string | null; noteTitle?: string; urgent?: boolean },
+) {
+  if (!mailConfigured()) return;
   const [row] = await db
-    .select({ id: t.id, code: t.code, subject: t.subject, createdAt: t.createdAt, email: t.requesterEmail, name: t.requesterName })
+    .select({ id: t.id, code: t.code, subject: t.subject, status: t.status, createdAt: t.createdAt, email: t.requesterEmail, name: t.requesterName })
     .from(t)
     .where(eq(t.id, ticketId))
     .limit(1);
   if (!row?.email || !realEmail(row.email)) return;
   const base = (process.env.APP_URL || "").replace(/\/$/, "");
   const link = `${base}${trackingUrl(row.code!, trackingKey(row))}`;
-  const line = what.line(staffName);
-  const label = STATUS_LABELS[to];
+  const label = STATUS_LABELS[row.status];
+  const noteTitle = m.noteTitle ?? "Note from MIS";
   const text = [
     `Hi ${row.name ?? ""},`.trim(),
     "",
-    line,
-    ...(note ? ["", `Note from MIS: ${note}`] : []),
+    m.line,
+    ...(m.note ? ["", `${noteTitle}:`, m.note] : []),
     "",
     `Request: ${row.code} ${row.subject}`,
     `Status: ${label}`,
     "",
-    `See your request: ${link}`,
+    `See your request or reply: ${link}`,
   ].join("\n");
-  const body = `<p style="margin:0 0 14px;font-size:14px;line-height:1.55">${esc(line)}</p>${
-    note
-      ? `<p style="margin:0 0 16px;font-size:14px;line-height:1.55;white-space:pre-wrap;background:#f5f4fb;border-radius:10px;padding:12px 14px"><b>Note from MIS:</b> ${esc(note)}</p>`
+  const body = `<p style="margin:0 0 14px;font-size:14px;line-height:1.55">${esc(m.line)}</p>${
+    m.note
+      ? `<p style="margin:0 0 16px;font-size:14px;line-height:1.55;white-space:pre-wrap;background:#f5f4fb;border-radius:10px;padding:12px 14px"><b>${esc(noteTitle)}:</b>\n${esc(m.note)}</p>`
       : ""
   }`;
   await sendMail({
     to: [row.email],
-    subject: `${label}: ${row.code} ${row.subject}`,
+    subject: `${m.subject}: ${row.code} ${row.subject}`,
     text,
     html: mailHtml({
-      tag: `${what.tag} · ${row.code}`,
-      urgent: what.urgent,
+      tag: `${m.tag} · ${row.code}`,
+      urgent: m.urgent,
       title: row.subject,
       rows: [
         ["Status", label],
@@ -557,8 +556,46 @@ export async function emailRequesterStatus(ticketId: number, to: Status, staffNa
       body,
       button: "See your request",
       link,
-      note: "You get this because you sent this request to the BISU Candijay MIS office.",
-      footer: "MIServe · BISU Candijay MIS Office",
+      note: "To answer, reply on your request page. Replying to this email does not reach the MIS office.",
+      footer: "You get this because you sent this request to the BISU Candijay MIS office.",
     }),
   });
+}
+
+/**
+ * Emails the requester when MIS takes their request or changes its status (in progress,
+ * on hold, resolved, closed, cancelled).
+ */
+export async function emailRequesterStatus(ticketId: number, to: Status, staffName: string, note?: string | null) {
+  const what = STATUS_MAIL[to];
+  if (!what) return;
+  await emailRequester(ticketId, { subject: STATUS_LABELS[to], tag: what.tag, line: what.line(staffName), note, urgent: what.urgent });
+}
+
+export type RequesterUpdate =
+  | { kind: "reply"; staff: string; text: string }
+  | { kind: "action"; staff: string; text: string }
+  | { kind: "reassigned"; staff: string }
+  | { kind: "priority"; staff: string; priority: string }
+  | { kind: "needed"; staff: string; day: string | null };
+
+/** Emails the requester about any other change MIS makes to their request. */
+export async function emailRequesterUpdate(ticketId: number, u: RequesterUpdate) {
+  const m =
+    u.kind === "reply"
+      ? { subject: "New reply", tag: "NEW REPLY", line: `${u.staff} of the MIS office replied to your request.`, note: u.text, noteTitle: "Message" }
+      : u.kind === "action"
+        ? { subject: "Request updated", tag: "UPDATED", line: `${u.staff} updated the work done on your request.`, note: u.text, noteTitle: "What changed" }
+        : u.kind === "reassigned"
+          ? { subject: "Request handed over", tag: "HANDED OVER", line: `Your request is now handled by ${u.staff} of the MIS office.` }
+          : u.kind === "priority"
+            ? { subject: "Priority changed", tag: "PRIORITY", line: `${u.staff} set the priority of your request to ${u.priority}.` }
+            : {
+                subject: "Date updated",
+                tag: "DATE",
+                line: u.day
+                  ? `${u.staff} noted that you need this on ${new Date(`${u.day}T00:00:00+08:00`).toLocaleDateString("en-US", { timeZone: "Asia/Manila", weekday: "long", month: "long", day: "numeric", year: "numeric" })}.`
+                  : `${u.staff} removed the date for your request.`,
+              };
+  await emailRequester(ticketId, m);
 }

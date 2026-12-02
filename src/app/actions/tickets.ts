@@ -21,10 +21,12 @@ import {
   notifyNewRequest,
   emailRequesterMessage,
   emailRequesterStatus,
+  emailRequesterUpdate,
 } from "@/lib/notifications";
 import { after } from "next/server";
 import {
   PRIORITIES,
+  PRIORITY_LABELS,
   STATUSES,
   OPEN_STATUSES,
   STATUS_LABELS,
@@ -307,6 +309,8 @@ export async function addComment(_: ActionState, form: FormData): Promise<Action
     after(() => emailRequesterMessage(t.id));
   } else if (!internal && isStaff(who.actor.role)) {
     await db.update(tickets).set({ updatedAt: now, messageWaitingSince: null, messageRemindedAt: null }).where(eq(tickets.id, t.id));
+    const text = parsed.data.body || `Attached ${files.length} file(s).`;
+    after(() => emailRequesterUpdate(t.id, { kind: "reply", staff: who.name, text }));
   } else {
     await db.update(tickets).set({ updatedAt: now }).where(eq(tickets.id, t.id));
   }
@@ -395,6 +399,7 @@ export async function assignTicket(_: ActionState, form: FormData): Promise<Acti
   if (assigneeId) await clearTicketNotices(t.id);
   if (assigneeId && assigneeId !== user.id) await notifyAssigned(t.id, assigneeId, user.fullName);
   if (assigneeId && !t.assignedToId) after(() => emailRequesterStatus(t.id, "assigned", assigneeName));
+  else if (assigneeId && t.assignedToId) after(() => emailRequesterUpdate(t.id, { kind: "reassigned", staff: assigneeName }));
   refresh(t.code);
   return { ok: assigneeId ? `Assigned to ${assigneeName}.` : "Unassigned." };
 }
@@ -415,6 +420,7 @@ export async function setPriority(_: ActionState, form: FormData): Promise<Actio
     type: "comment",
     body: `Priority changed from ${t.priority} to ${p.data}.`,
   });
+  after(() => emailRequesterUpdate(t.id, { kind: "priority", staff: user.fullName, priority: PRIORITY_LABELS[p.data] }));
   refresh(t.code);
   return { ok: "Priority updated." };
 }
@@ -484,6 +490,7 @@ export async function updateAction(_: ActionState, form: FormData): Promise<Acti
     type: "action",
     body: changed.join("\n"),
   });
+  after(() => emailRequesterUpdate(t.id, { kind: "action", staff: user.fullName, text: changed.join("\n") }));
   refresh(t.code);
   return { ok: "Action saved." };
 }
@@ -625,6 +632,7 @@ export async function setNeededOn(_: ActionState, form: FormData): Promise<Actio
     internal: true,
     body: neededOn ? `Needed on set to ${neededOn}.` : "Needed-on date cleared.",
   });
+  after(() => emailRequesterUpdate(t.id, { kind: "needed", staff: user.fullName, day: neededOn }));
   refresh(t.code);
   return { ok: neededOn ? "Date saved. MIS will be reminded the day before and on the day." : "Date cleared." };
 }
