@@ -185,9 +185,8 @@ export async function performanceTargets(f: ReportFilters) {
       )
       .orderBy(desc(networkOutages.startedAt)),
     db
-      .selectDistinct({ year: maintenanceGrid.year, month: maintenanceGrid.month })
-      .from(maintenanceGrid)
-      .where(eq(maintenanceGrid.status, "done")),
+      .select({ year: maintenanceGrid.year, month: maintenanceGrid.month, status: maintenanceGrid.status })
+      .from(maintenanceGrid),
   ]);
   const now = new Date();
   return {

@@ -76,7 +76,7 @@ export default async function PrintReportPage({ searchParams }: PageProps<"/prin
     [
       TARGETS.maintenance,
       perf.maintenance.pct,
-      perf.maintenance.quarters.map((q) => `${q.label.slice(0, 2)}: ${q.state === "done" ? "done" : q.state === "missed" ? "none" : "ongoing"}`).join(", "),
+      perf.maintenance.quarters.map((q) => `${q.label.slice(0, 2)}: ${q.state === "done" ? "done" : `${q.done}/${q.total} visits${q.state === "pending" ? " (ongoing)" : ""}`}`).join(", "),
     ],
   ] as const;
   const tech = techs.find((x) => x.id === f.techId);

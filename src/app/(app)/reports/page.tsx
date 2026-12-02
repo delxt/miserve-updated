@@ -302,7 +302,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
             goal={TARGETS.maintenance.goal}
             goalLabel={TARGETS.maintenance.goalLabel}
             pct={perf.maintenance.pct}
-            detail={`${perf.maintenance.met} of ${perf.maintenance.met + perf.maintenance.missed} quarters with a visit done on the maintenance schedule${perf.maintenance.pending ? ` · ${perf.maintenance.pending} quarter not over yet` : ""}`}
+            detail={`${perf.maintenance.met} of ${perf.maintenance.quarters.length} quarters with every scheduled visit done on the maintenance schedule`}
           >
             <div className="mt-3 flex flex-wrap gap-2 text-xs">
               {perf.maintenance.quarters.map((q) => (
@@ -313,7 +313,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
                     q.state === "done" ? "bg-emerald-50 text-emerald-700" : q.state === "missed" ? "bg-red-50 text-red-700" : "bg-muted text-muted-foreground",
                   )}
                 >
-                  {q.label} · {q.state === "done" ? "done" : q.state === "missed" ? "none" : "in progress"}
+                  {q.label} · {q.state === "done" ? "done" : q.total === 0 ? (q.state === "missed" ? "no visits" : "nothing scheduled yet") : `${q.done} of ${q.total} visits${q.state === "pending" ? " · in progress" : ""}`}
                 </span>
               ))}
             </div>

@@ -130,18 +130,28 @@ export function networkAvailability(
 }
 
 /**
- * Target 4: a preventive maintenance activity in every quarter. A quarter counts as done
- * when at least one office visit in it is marked done on the maintenance schedule. Only
- * quarters that overlap the period count; one that isn't over yet and has no visit done
- * is pending, not missed.
+ * Target 4: preventive maintenance every quarter (4 activities a year). A quarter counts as
+ * done only when every visit scheduled in it is marked done on the maintenance schedule.
+ * A quarter that isn't over yet with visits still to do is "in progress"; one that ended
+ * with visits left (or none scheduled) is missed. The % is quarters done out of all the
+ * quarters in the period, so a year in progress shows how far along it is (3 of 4 = 75%).
  */
+export type QuarterState = { label: string; state: "done" | "missed" | "pending"; done: number; total: number };
+
 export function quarterlyMaintenance(
-  doneVisits: { year: number; month: number }[],
+  visits: { year: number; month: number; status: string }[],
   from: Date,
   to: Date,
   now: Date,
-): TargetResult & { quarters: { label: string; state: "done" | "missed" | "pending" }[] } {
-  const done = new Set(doneVisits.map((v) => `${v.year}-${Math.ceil(v.month / 3)}`));
+): TargetResult & { quarters: QuarterState[] } {
+  const tally = new Map<string, { done: number; total: number }>();
+  for (const v of visits) {
+    const k = `${v.year}-${Math.ceil(v.month / 3)}`;
+    const t = tally.get(k) ?? { done: 0, total: 0 };
+    t.total++;
+    if (v.status === "done") t.done++;
+    tally.set(k, t);
+  }
   // Quarters in Manila time, from the one holding `from` to the one holding the period's last moment.
   const ym = (d: Date) => {
     const x = new Date(d.getTime() + MANILA);
@@ -149,21 +159,23 @@ export function quarterlyMaintenance(
   };
   let [y, q] = ym(from);
   const [y2, q2] = ym(new Date(to.getTime() - 1));
-  const quarters: { label: string; state: "done" | "missed" | "pending" }[] = [];
+  const quarters: QuarterState[] = [];
   let met = 0;
   let missed = 0;
   let pending = 0;
   while (y < y2 || (y === y2 && q <= q2)) {
     const ends = Date.UTC(q === 4 ? y + 1 : y, q === 4 ? 0 : q * 3, 1) - MANILA;
-    const state = done.has(`${y}-${q}`) ? "done" : now.getTime() >= ends ? "missed" : "pending";
+    const { done, total } = tally.get(`${y}-${q}`) ?? { done: 0, total: 0 };
+    const state = total > 0 && done === total ? "done" : now.getTime() >= ends ? "missed" : "pending";
     if (state === "done") met++;
     else if (state === "missed") missed++;
     else pending++;
-    quarters.push({ label: `Q${q} ${y}`, state });
+    quarters.push({ label: `Q${q} ${y}`, state, done, total });
     if (++q > 4) {
       q = 1;
       y++;
     }
   }
-  return { ...result(met, missed, pending), quarters };
+  const all = met + missed + pending;
+  return { met, missed, pending, pct: met + missed ? Math.round((met / all) * 1000) / 10 : null, quarters };
 }

@@ -88,14 +88,23 @@ describe("networkAvailability", () => {
 
 describe("quarterlyMaintenance", () => {
   const year = [m("2026-01-01 00:00"), m("2027-01-01 00:00")] as const;
-  it("counts a quarter once it has a done visit; an unfinished quarter is pending", () => {
-    const r = quarterlyMaintenance([{ year: 2026, month: 1 }, { year: 2026, month: 2 }, { year: 2026, month: 4 }], ...year, m("2026-12-03 10:00"));
-    expect(r.quarters.map((q) => q.state)).toEqual(["done", "done", "missed", "pending"]);
-    expect(r.pct).toBe(66.7);
+  const v = (month: number, status = "done") => ({ year: 2026, month, status });
+  it("a quarter is done only when all its scheduled visits are done", () => {
+    const visits = [v(1), v(2), v(4), v(5, "planned"), v(7), v(9), v(10), v(11), v(12, "planned")];
+    const r = quarterlyMaintenance(visits, ...year, m("2026-12-03 10:00"));
+    expect(r.quarters.map((q) => q.state)).toEqual(["done", "missed", "done", "pending"]);
+    expect(r.quarters[3]).toMatchObject({ done: 2, total: 3 });
+    expect(r.pct).toBe(50); // 2 of 4 quarters done so far
   });
-  it("is 100% when every quarter has a visit", () => {
-    const visits = [3, 6, 9, 12].map((month) => ({ year: 2026, month }));
+  it("is 100% when every quarter's visits are all done", () => {
+    const visits = [3, 6, 9, 12].map((month) => v(month));
     expect(quarterlyMaintenance(visits, ...year, m("2027-01-05 10:00")).pct).toBe(100);
+  });
+  it("shows 75% while the last quarter still has visits to do", () => {
+    const visits = [v(1), v(4), v(7), v(10), v(12, "planned")];
+    const r = quarterlyMaintenance(visits, ...year, m("2026-12-03 10:00"));
+    expect(r.pct).toBe(75);
+    expect(r.quarters[3].state).toBe("pending");
   });
   it("only looks at quarters inside the period", () => {
     const r = quarterlyMaintenance([], m("2026-11-01 00:00"), m("2026-12-01 00:00"), m("2026-12-03 10:00"));
