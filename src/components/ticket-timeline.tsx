@@ -3,6 +3,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { fmtBytes, fmtDateTime, initials } from "@/lib/format";
 import { STATUS_LABELS, type Status } from "@/lib/workflow";
+import { cn } from "@/lib/utils";
 
 const TYPE_TEXT = {
   created: "submitted the request",
@@ -56,25 +57,30 @@ export function AttachmentList({
   );
 }
 
+/**
+ * The request history as a conversation: the requester on the left, MIS staff on the
+ * right (tinted), so it is always clear who said what.
+ */
 export function ActivityList({ events }: { events: TimelineEvent[] }) {
   return (
     <ol className="flex flex-col gap-5">
       {events.map((e) => {
         const staff = e.actorRole === "technician" || e.actorRole === "admin";
+        const what = e.type === "status_change" && e.fromStatus === e.toStatus ? "updated the request" : TYPE_TEXT[e.type];
         return (
-          <li key={e.id} className="flex gap-3">
-            <Avatar className="size-8">
-              <AvatarFallback className={staff ? "bg-primary/10 text-xs text-primary" : "bg-muted text-xs"}>
+          <li key={e.id} className={cn("flex gap-3", staff && "flex-row-reverse")}>
+            <Avatar className="size-8 shrink-0">
+              <AvatarFallback className={staff ? "bg-primary text-xs font-semibold text-primary-foreground" : "bg-muted text-xs font-semibold"}>
                 {initials(e.actorName)}
               </AvatarFallback>
             </Avatar>
-            <div className="min-w-0 flex-1">
+            <div className={cn("flex min-w-0 flex-1 flex-col", staff ? "items-end text-right" : "items-start")}>
               <p className="text-sm">
-                <span className="font-medium">{e.actorName}</span>
-                {staff && <span className="ml-1 text-xs text-primary">(MIS)</span>}{" "}
-                <span className="text-muted-foreground">
-                  {e.type === "status_change" && e.fromStatus === e.toStatus ? "updated the request" : TYPE_TEXT[e.type]}
-                </span>
+                <span className="font-bold text-foreground">{e.actorName}</span>{" "}
+                <span className={cn("text-xs font-semibold", staff ? "text-primary" : "text-muted-foreground")}>
+                  {staff ? "MIS" : "Requester"}
+                </span>{" "}
+                <span className="text-muted-foreground">· {what}</span>
                 {e.internal && (
                   <Badge variant="warning" className="ml-2">
                     Internal note
@@ -87,17 +93,23 @@ export function ActivityList({ events }: { events: TimelineEvent[] }) {
                   {STATUS_LABELS[e.fromStatus]} → <span className="font-medium">{STATUS_LABELS[e.toStatus]}</span>
                 </p>
               )}
-              {e.body && (
-                <div
-                  className={
-                    e.type === "comment"
-                      ? `mt-2 whitespace-pre-wrap rounded-lg border p-3 text-sm ${e.internal ? "border-amber-200 bg-amber-50" : "bg-muted/40"}`
-                      : "mt-1 whitespace-pre-wrap text-sm text-muted-foreground"
-                  }
-                >
-                  {e.body}
-                </div>
-              )}
+              {e.body &&
+                (e.type === "comment" ? (
+                  <div
+                    className={cn(
+                      "mt-2 max-w-[85%] whitespace-pre-wrap rounded-2xl border px-4 py-3 text-left text-sm",
+                      e.internal
+                        ? "border-amber-200 bg-amber-50"
+                        : staff
+                          ? "rounded-tr-sm border-primary/15 bg-brand-purple-soft"
+                          : "rounded-tl-sm bg-muted/50",
+                    )}
+                  >
+                    {e.body}
+                  </div>
+                ) : (
+                  <p className="mt-1 max-w-[85%] whitespace-pre-wrap text-sm text-muted-foreground">{e.body}</p>
+                ))}
             </div>
           </li>
         );
