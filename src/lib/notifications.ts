@@ -2,7 +2,8 @@ import "server-only";
 import { and, count, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db, schema } from "@/db";
-import { OPEN_STATUSES, PRIORITY_LABELS } from "@/lib/workflow";
+import { OPEN_STATUSES, PRIORITY_LABELS, STATUS_LABELS, type Status } from "@/lib/workflow";
+import { trackingKey, trackingUrl } from "@/lib/guest";
 import { esc, mailConfigured, sendMail } from "@/lib/mailer";
 import { describeTypes } from "@/lib/request-types";
 import { manilaDay } from "@/lib/needed-date";
@@ -297,6 +298,7 @@ function mailHtml(o: {
   button: string;
   link: string;
   note: string;
+  footer?: string;
 }) {
   return `<!doctype html><html><body style="margin:0;background:#f5f4fb;font-family:Arial,Helvetica,sans-serif;color:#15112e">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:24px 12px"><tr><td align="center">
@@ -312,7 +314,7 @@ ${o.body}
 <a href="${esc(o.link)}" style="display:inline-block;background:#fcb101;color:#15112e;text-decoration:none;font-weight:bold;font-size:14px;padding:12px 20px;border-radius:10px">${esc(o.button)}</a>
 <p style="margin:20px 0 0;font-size:12px;color:#6b6880">${esc(o.note)}</p>
 </td></tr></table>
-<p style="font-size:11px;color:#8c89a0;margin:12px 0 0">You get this because you are MIS staff in MIServe.</p>
+<p style="font-size:11px;color:#8c89a0;margin:12px 0 0">${esc(o.footer ?? "You get this because you are MIS staff in MIServe.")}</p>
 </td></tr></table></body></html>`;
 }
 
@@ -491,4 +493,72 @@ export async function sendNeededReminders(now = new Date()) {
     });
   }
   return due.length;
+}
+
+// ---- Status updates to the requester ---------------------------------------
+
+const STATUS_MAIL: Partial<Record<Status, { tag: string; line: (staff: string) => string; urgent?: boolean }>> = {
+  assigned: { tag: "TAKEN", line: (s) => `${s} of the MIS office has taken your request and will work on it.` },
+  in_progress: { tag: "IN PROGRESS", line: (s) => `${s} is now working on your request.` },
+  on_hold: { tag: "ON HOLD", line: () => "Your request is on hold for now.", urgent: true },
+  resolved: {
+    tag: "RESOLVED",
+    line: (s) => `${s} marked your request as resolved. Please check that it works. If it doesn't, reply on your request page; if it does, you can rate the service there.`,
+  },
+  closed: { tag: "CLOSED", line: () => "Your request is now closed. Thank you for using MIServe." },
+  cancelled: { tag: "CANCELLED", line: () => "Your request was cancelled.", urgent: true },
+};
+
+/**
+ * Emails the requester when MIS takes their request or changes its status (in progress,
+ * on hold, resolved, closed, cancelled), with a link to their request page.
+ */
+export async function emailRequesterStatus(ticketId: number, to: Status, staffName: string, note?: string | null) {
+  const what = STATUS_MAIL[to];
+  if (!what || !mailConfigured()) return;
+  const [row] = await db
+    .select({ id: t.id, code: t.code, subject: t.subject, createdAt: t.createdAt, email: t.requesterEmail, name: t.requesterName })
+    .from(t)
+    .where(eq(t.id, ticketId))
+    .limit(1);
+  if (!row?.email || !realEmail(row.email)) return;
+  const base = (process.env.APP_URL || "").replace(/\/$/, "");
+  const link = `${base}${trackingUrl(row.code!, trackingKey(row))}`;
+  const line = what.line(staffName);
+  const label = STATUS_LABELS[to];
+  const text = [
+    `Hi ${row.name ?? ""},`.trim(),
+    "",
+    line,
+    ...(note ? ["", `Note from MIS: ${note}`] : []),
+    "",
+    `Request: ${row.code} ${row.subject}`,
+    `Status: ${label}`,
+    "",
+    `See your request: ${link}`,
+  ].join("\n");
+  const body = `<p style="margin:0 0 14px;font-size:14px;line-height:1.55">${esc(line)}</p>${
+    note
+      ? `<p style="margin:0 0 16px;font-size:14px;line-height:1.55;white-space:pre-wrap;background:#f5f4fb;border-radius:10px;padding:12px 14px"><b>Note from MIS:</b> ${esc(note)}</p>`
+      : ""
+  }`;
+  await sendMail({
+    to: [row.email],
+    subject: `${label}: ${row.code} ${row.subject}`,
+    text,
+    html: mailHtml({
+      tag: `${what.tag} · ${row.code}`,
+      urgent: what.urgent,
+      title: row.subject,
+      rows: [
+        ["Status", label],
+        ["Ticket", row.code ?? ""],
+      ],
+      body,
+      button: "See your request",
+      link,
+      note: "You get this because you sent this request to the BISU Candijay MIS office.",
+      footer: "MIServe · BISU Candijay MIS Office",
+    }),
+  });
 }

@@ -20,6 +20,7 @@ import {
   notifyAssigned,
   notifyNewRequest,
   emailRequesterMessage,
+  emailRequesterStatus,
 } from "@/lib/notifications";
 import { after } from "next/server";
 import {
@@ -348,6 +349,8 @@ export async function changeStatus(_: ActionState, form: FormData): Promise<Acti
     toStatus: to,
     body: note || null,
   });
+  // Tell the requester (not when they changed it themselves).
+  if (!who.guest && isStaff(who.actor.role)) after(() => emailRequesterStatus(t.id, to, who.name, note));
   refresh(t.code);
   return { ok: `Status changed to ${STATUS_LABELS[to]}.` };
 }
@@ -391,6 +394,7 @@ export async function assignTicket(_: ActionState, form: FormData): Promise<Acti
   });
   if (assigneeId) await clearTicketNotices(t.id);
   if (assigneeId && assigneeId !== user.id) await notifyAssigned(t.id, assigneeId, user.fullName);
+  if (assigneeId && !t.assignedToId) after(() => emailRequesterStatus(t.id, "assigned", assigneeName));
   refresh(t.code);
   return { ok: assigneeId ? `Assigned to ${assigneeName}.` : "Unassigned." };
 }
@@ -521,6 +525,7 @@ export async function takeTicket(_: ActionState, form: FormData): Promise<Action
   });
   await markTicketNotificationsRead(user.id, t.id);
   await clearTicketNotices(t.id);
+  after(() => emailRequesterStatus(t.id, "assigned", user.fullName));
   refresh(t.code);
   revalidatePath("/requests");
   revalidatePath("/dashboard");
@@ -587,6 +592,8 @@ export async function bulkChangeStatus(ids: number[], status: string, note: stri
       toStatus: to,
       body: reason || null,
     });
+    const id = t.id;
+    after(() => emailRequesterStatus(id, to, user.fullName, reason));
     refresh(t.code);
     changed++;
   }
