@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
-import { getSignatories, parseReportFilters, reportCounts, reportQuery, reportRows, technicianOptions } from "@/lib/accomplishment";
+import { getSignatories, parseReportFilters, performanceTargets, reportCounts, reportQuery, reportRows, technicianOptions } from "@/lib/accomplishment";
+import { TARGETS } from "@/lib/targets";
 import { describeTypes } from "@/lib/request-types";
 import { STATUS_LABELS, type Status } from "@/lib/workflow";
 import { cn } from "@/lib/utils";
@@ -39,6 +40,8 @@ const css = (paper: Paper) => `
 .ar-sum b{display:block;font-size:13pt;color:#211470}
 .ar-sum span{font-size:7.5pt;color:#555}
 .ar-tbl{width:100%;border-collapse:collapse}
+.ar-tgt{margin-bottom:5mm}.ar-tgt td.n{text-align:center;font-weight:700;white-space:nowrap}
+.ar-tgt td.ok{color:#047857;font-weight:700;text-align:center}.ar-tgt td.no{color:#b91c1c;font-weight:700;text-align:center}
 .ar-tbl th{background:#211470;color:#fff;font-size:8pt;padding:1.6mm 1.5mm;border:1px solid #211470;text-align:left}
 .ar-tbl td{border:1px solid #bbb;padding:1.3mm 1.5mm;font-size:8pt;vertical-align:top;overflow-wrap:anywhere}
 .ar-tbl tbody tr:nth-child(even) td{background:#f5f5fa}
@@ -57,7 +60,20 @@ export default async function PrintReportPage({ searchParams }: PageProps<"/prin
   const f = parseReportFilters(sp);
   const paperRaw = Array.isArray(sp.paper) ? sp.paper[0] : sp.paper;
   const paper: Paper = paperRaw && paperRaw in PAPERS ? (paperRaw as Paper) : "a4";
-  const [rows, c, sig, techs] = await Promise.all([reportRows(f, true), reportCounts(f), getSignatories(), technicianOptions()]);
+  const [rows, c, sig, techs, perf] = await Promise.all([
+    reportRows(f, true),
+    reportCounts(f),
+    getSignatories(),
+    technicianOptions(),
+    performanceTargets(f),
+  ]);
+  const pct = (v: number | null) => (v === null ? "—" : `${v}%`);
+  const verdict = (v: number | null, goal: number) => (v === null ? "No data" : v >= goal ? "Met" : "Not met");
+  const targets = [
+    [TARGETS.response, perf.response.pct, `${perf.response.met} of ${perf.response.met + perf.response.missed} within 24 hours`],
+    [TARGETS.resolution, perf.resolution.pct, `${perf.resolution.met} of ${perf.resolution.met + perf.resolution.missed} within 3 working days`],
+    [TARGETS.network, perf.network.pct, `${perf.outages.length} outage(s) logged, ${Math.round(perf.network.downMinutes / 6) / 10} h down`],
+  ] as const;
   const tech = techs.find((x) => x.id === f.techId);
   const toDay = new Date(f.range.to.getTime() - 1);
   const statusText =
@@ -136,6 +152,29 @@ export default async function PrintReportPage({ searchParams }: PageProps<"/prin
               </div>
             ))}
           </div>
+
+          <table className="ar-tbl ar-tgt">
+            <thead>
+              <tr>
+                <th style={{ width: "52%" }}>Performance target (Output 1: ICT Technical Support and Infrastructure Management)</th>
+                <th style={{ width: "10%", textAlign: "center" }}>Target</th>
+                <th style={{ width: "10%", textAlign: "center" }}>Actual</th>
+                <th style={{ width: "18%" }}>Basis</th>
+                <th style={{ width: "10%", textAlign: "center" }}>Remarks</th>
+              </tr>
+            </thead>
+            <tbody>
+              {targets.map(([t, v, basis]) => (
+                <tr key={t.text}>
+                  <td>{t.text}</td>
+                  <td className="n">{t.goal}%</td>
+                  <td className="n">{pct(v)}</td>
+                  <td>{basis}</td>
+                  <td className={v === null ? "" : v >= t.goal ? "ok" : "no"}>{verdict(v, t.goal)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
 
           <table className="ar-tbl">
             <thead>

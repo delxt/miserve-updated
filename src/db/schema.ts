@@ -498,6 +498,22 @@ export const inventorySubmissionItems = pgTable(
   (t) => [index("inventory_submission_items_sub_idx").on(t.submissionId)],
 );
 
+// Campus network outages, logged by MIS staff, for the network-availability target.
+export const networkOutages = pgTable(
+  "network_outages",
+  {
+    id: serial("id").primaryKey(),
+    startedAt: ts("started_at").notNull(),
+    // null while the outage is still going on
+    endedAt: ts("ended_at"),
+    // what was down / why, e.g. "ISP fiber cut — whole campus"
+    cause: text("cause").notNull(),
+    createdById: uuid("created_by_id").references(() => users.id),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("network_outages_started_idx").on(t.startedAt)],
+);
+
 export type User = typeof users.$inferSelect;
 export type Ticket = typeof tickets.$inferSelect;
 export type TicketStatus = (typeof ticketStatus.enumValues)[number];

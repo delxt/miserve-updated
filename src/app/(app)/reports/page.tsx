@@ -7,6 +7,7 @@ import {
   REPORT_PAGE_SIZE,
   getSignatories,
   parseReportFilters,
+  performanceTargets,
   reportCounts,
   reportQuery,
   reportRows,
@@ -15,7 +16,9 @@ import {
 import { manilaToday } from "@/lib/mis-tools";
 import { describeTypes } from "@/lib/request-types";
 import { STATUSES, STATUS_LABELS, type Status } from "@/lib/workflow";
-import { fmtDate, fmtHours } from "@/lib/format";
+import { fmtDate, fmtDateTime, fmtHours } from "@/lib/format";
+import { TARGETS } from "@/lib/targets";
+import { DeleteOutage, OutageDialog } from "@/components/outage-controls";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/page-header";
 import { NativeSelect } from "@/components/form-dialog";
@@ -49,6 +52,61 @@ function BarList({ rows, empty = "No requests in this period." }: { rows: { key:
   );
 }
 
+/** One target: what it says, the actual %, and whether it is met. */
+function TargetLine({
+  text,
+  goal,
+  pct,
+  detail,
+  action,
+  children,
+}: {
+  text: string;
+  goal: number;
+  pct: number | null;
+  detail: string;
+  action?: React.ReactNode;
+  children?: React.ReactNode;
+}) {
+  const met = pct !== null && pct >= goal;
+  return (
+    <li className="px-6 py-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold text-foreground">{text}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{detail}</p>
+        </div>
+        <div className="flex shrink-0 items-center gap-3">
+          {action}
+          <div className="text-right">
+            <p className={cn("text-2xl font-bold", pct === null ? "text-muted-foreground" : met ? "text-emerald-700" : "text-red-700")}>
+              {pct === null ? "—" : `${pct}%`}
+            </p>
+            <p className="text-xs text-muted-foreground">target {goal}%</p>
+          </div>
+          <span
+            className={cn(
+              "w-24 rounded-full px-2.5 py-1 text-center text-xs font-semibold",
+              pct === null ? "bg-muted text-muted-foreground" : met ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700",
+            )}
+          >
+            {pct === null ? "No data yet" : met ? "Met" : "Below target"}
+          </span>
+        </div>
+      </div>
+      {pct !== null && (
+        <div className="relative mt-3 h-2 rounded-full bg-muted">
+          <div className={cn("h-2 rounded-full", met ? "bg-emerald-500" : "bg-red-500")} style={{ width: `${Math.min(100, pct)}%` }} />
+          <span aria-hidden className="absolute -top-1 h-4 w-0.5 bg-foreground/60" style={{ left: `${goal}%` }} title={`Target ${goal}%`} />
+        </div>
+      )}
+      {children}
+    </li>
+  );
+}
+
+const fmtMinutes = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`);
+
 /** Quick period links: this month, last month, this year, last year. */
 function presets() {
   const today = manilaToday();
@@ -74,12 +132,13 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
   await requireUser(["technician", "admin"]);
   const f = parseReportFilters(await searchParams);
   const range = f.range;
-  const [data, rows, counts, techs, sig] = await Promise.all([
+  const [data, rows, counts, techs, sig, perf] = await Promise.all([
     reportSummary(range),
     reportRows(f),
     reportCounts(f),
     technicianOptions(),
     getSignatories(),
+    performanceTargets(f),
   ]);
   const qs = reportQuery(f);
   const t = data.totals;
@@ -185,6 +244,59 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
           </Card>
         ))}
       </div>
+
+      <Card className="mb-6 gap-0 overflow-hidden py-0">
+        <CardHeader className="border-b py-5">
+          <CardTitle className="text-base">Performance targets</CardTitle>
+          <CardDescription>
+            Output 1: ICT Technical Support and Infrastructure Management · requests filed {fmtDate(range.from)} to{" "}
+            {fmtDate(new Date(range.to.getTime() - 1))}
+            {f.techId ? " · selected technician" : ""}
+          </CardDescription>
+        </CardHeader>
+        <ul className="divide-y divide-border">
+          <TargetLine
+            text={TARGETS.response.text}
+            goal={TARGETS.response.goal}
+            pct={perf.response.pct}
+            detail={`${perf.response.met} of ${perf.response.met + perf.response.missed} answered within 24 hours${perf.response.pending ? ` · ${perf.response.pending} not yet due` : ""}`}
+          />
+          <TargetLine
+            text={TARGETS.resolution.text}
+            goal={TARGETS.resolution.goal}
+            pct={perf.resolution.pct}
+            detail={`${perf.resolution.met} of ${perf.resolution.met + perf.resolution.missed} resolved within 3 working days (Mon–Fri)${perf.resolution.pending ? ` · ${perf.resolution.pending} not yet due` : ""}`}
+          />
+          <TargetLine
+            text={TARGETS.network.text}
+            goal={TARGETS.network.goal}
+            pct={perf.network.pct}
+            detail={
+              perf.outages.length
+                ? `${perf.outages.length} outage${perf.outages.length === 1 ? "" : "s"} logged · down ${fmtMinutes(perf.network.downMinutes)} in this period`
+                : "No outages logged in this period"
+            }
+            action={<OutageDialog />}
+          >
+            {perf.outages.length > 0 && (
+              <ul className="mt-3 divide-y divide-border rounded-lg border border-border text-sm">
+                {perf.outages.map((o) => (
+                  <li key={o.id} className="flex items-center gap-3 px-3 py-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium">{o.cause}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {fmtDateTime(o.startedAt)} → {o.endedAt ? fmtDateTime(o.endedAt) : <span className="font-semibold text-red-700">still down</span>}
+                      </p>
+                    </div>
+                    <OutageDialog outage={o} />
+                    <DeleteOutage id={o.id} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </TargetLine>
+        </ul>
+      </Card>
 
       <Card className="mb-6 gap-0 overflow-hidden py-0">
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 border-b py-5">

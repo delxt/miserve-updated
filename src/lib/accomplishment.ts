@@ -4,6 +4,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { db, schema } from "@/db";
 import { parseRange } from "@/lib/report-range";
 import { STATUSES, type Status } from "@/lib/workflow";
+import { networkAvailability, resolutionTarget, responseTarget } from "@/lib/targets";
 
 /**
  * The MIS Accomplishment Report from the original MIServe: requests filed in a period,
@@ -134,4 +135,61 @@ export async function getSignatories(): Promise<Signatories> {
   const out = { ...DEFAULT_SIGNATORIES };
   for (const r of rows) out[r.key.slice(7) as keyof Signatories] = r.value;
   return out;
+}
+
+// ---- Performance targets (OPCR): response in 24 h, resolved in 3 working days, network up ----
+
+/**
+ * Requests filed in the period with their first MIS staff response (taking it, a reply to
+ * the requester, or a status change — internal notes don't count) and completion time,
+ * plus the network outages that touch the period.
+ */
+export async function performanceTargets(f: ReportFilters) {
+  const { networkOutages, ticketEvents } = schema;
+  const conds: SQL[] = [gte(tickets.createdAt, f.range.from), lt(tickets.createdAt, f.range.to)];
+  if (f.techId) conds.push(eq(tickets.assignedToId, f.techId));
+  const toDate = (v: unknown) => (v ? new Date(v as string) : null);
+  const [rows, outages] = await Promise.all([
+    db
+      .select({
+        createdAt: tickets.createdAt,
+        status: tickets.status,
+        completedAt: sql<Date | null>`coalesce(${tickets.resolvedAt}, ${tickets.closedAt})`.mapWith(toDate),
+        // Ticket columns are written out with the table name: drizzle drops the prefix when
+        // only one table is selected, which would make them point at the events table here.
+        firstResponseAt: sql<Date | null>`(
+          select min(e.created_at) from ${ticketEvents} e
+          join ${users} u on u.id = e.actor_id
+          where e.ticket_id = "tickets"."id"
+            and e.type in ('comment', 'assignment', 'action', 'status_change')
+            and not (e.type = 'comment' and e.internal)
+            and u.role in ('technician', 'admin')
+            and e.created_at >= "tickets"."created_at"
+        )`.mapWith(toDate),
+      })
+      .from(tickets)
+      .where(and(...conds)),
+    db
+      .select({
+        id: networkOutages.id,
+        startedAt: networkOutages.startedAt,
+        endedAt: networkOutages.endedAt,
+        cause: networkOutages.cause,
+      })
+      .from(networkOutages)
+      .where(
+        and(
+          lt(networkOutages.startedAt, f.range.to),
+          sql`(${networkOutages.endedAt} is null or ${networkOutages.endedAt} > ${f.range.from})`,
+        ),
+      )
+      .orderBy(desc(networkOutages.startedAt)),
+  ]);
+  const now = new Date();
+  return {
+    response: responseTarget(rows, now),
+    resolution: resolutionTarget(rows, now),
+    network: networkAvailability(outages, f.range.from, f.range.to, now),
+    outages,
+  };
 }
