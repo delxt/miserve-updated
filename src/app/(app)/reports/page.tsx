@@ -18,6 +18,7 @@ import { describeTypes } from "@/lib/request-types";
 import { STATUSES, STATUS_LABELS, type Status } from "@/lib/workflow";
 import { fmtDate, fmtDateTime, fmtHours } from "@/lib/format";
 import { TARGETS } from "@/lib/targets";
+import { CHARTER_CLASSES, CHARTER_DAYS, CHARTER_LABELS, type CharterClass } from "@/lib/urgency";
 import { DeleteOutage, OutageDialog } from "@/components/outage-controls";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/page-header";
@@ -106,6 +107,12 @@ function TargetLine({
     </li>
   );
 }
+
+/** "150 simple (3 days), 86 complex (7 days)" — how many requests had each charter time. */
+const charterMix = (by: Record<CharterClass, number>) =>
+  CHARTER_CLASSES.filter((c) => by[c])
+    .map((c) => `${by[c]} ${CHARTER_LABELS[c].toLowerCase()} (${CHARTER_DAYS[c]} days)`)
+    .join(", ") || "none";
 
 const fmtMinutes = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`);
 
@@ -267,7 +274,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
             text={TARGETS.resolution.text}
             goal={TARGETS.resolution.goal}
             pct={perf.resolution.pct}
-            detail={`${perf.resolution.met} of ${perf.resolution.met + perf.resolution.missed} resolved within 3 working days (Mon–Fri)${perf.resolution.pending ? ` · ${perf.resolution.pending} not yet due` : ""}`}
+            detail={`${perf.resolution.met} of ${perf.resolution.met + perf.resolution.missed} resolved within their Citizen's Charter time (working days, Mon–Fri): ${charterMix(perf.resolution.byClass)}${perf.resolution.pending ? ` · ${perf.resolution.pending} not yet due` : ""}`}
           />
           <TargetLine
             text={TARGETS.network.text}

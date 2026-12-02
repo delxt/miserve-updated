@@ -5,6 +5,7 @@ import { db, schema } from "@/db";
 import { parseRange } from "@/lib/report-range";
 import { STATUSES, type Status } from "@/lib/workflow";
 import { networkAvailability, quarterlyMaintenance, resolutionTarget, responseTarget } from "@/lib/targets";
+import { CHARTER_CLASSES, CHARTER_DAYS, charterClassOf, type CharterClass } from "@/lib/urgency";
 
 /**
  * The MIS Accomplishment Report from the original MIServe: requests filed in a period,
@@ -145,15 +146,17 @@ export async function getSignatories(): Promise<Signatories> {
  * plus the network outages that touch the period.
  */
 export async function performanceTargets(f: ReportFilters) {
-  const { networkOutages, ticketEvents, maintenanceGrid } = schema;
+  const { networkOutages, ticketEvents, maintenanceGrid, categories } = schema;
   const conds: SQL[] = [gte(tickets.createdAt, f.range.from), lt(tickets.createdAt, f.range.to)];
   if (f.techId) conds.push(eq(tickets.assignedToId, f.techId));
   const toDate = (v: unknown) => (v ? new Date(v as string) : null);
-  const [rows, outages, visits] = await Promise.all([
+  const [raw, outages, visits, cats] = await Promise.all([
     db
       .select({
         createdAt: tickets.createdAt,
         status: tickets.status,
+        requestTypes: tickets.requestTypes,
+        categoryId: tickets.categoryId,
         completedAt: sql<Date | null>`coalesce(${tickets.resolvedAt}, ${tickets.closedAt})`.mapWith(toDate),
         // Ticket columns are written out with the table name: drizzle drops the prefix when
         // only one table is selected, which would make them point at the events table here.
@@ -187,11 +190,26 @@ export async function performanceTargets(f: ReportFilters) {
     db
       .select({ year: maintenanceGrid.year, month: maintenanceGrid.month, status: maintenanceGrid.status })
       .from(maintenanceGrid),
+    db.select({ id: categories.id, name: categories.name, charterClass: categories.charterClass }).from(categories),
   ]);
+  // Each request's Citizen's Charter class, from its ticked types (else its main type).
+  const catName = new Map(cats.map((c) => [c.id, c.name]));
+  const byClass = Object.fromEntries(CHARTER_CLASSES.map((c) => [c, 0])) as Record<CharterClass, number>;
+  const rows = raw.map((r) => {
+    let names: string[] = [];
+    try {
+      const v = JSON.parse(r.requestTypes ?? "[]");
+      if (Array.isArray(v)) names = v.map(String);
+    } catch {}
+    if (!names.length) names = [catName.get(r.categoryId) ?? ""];
+    const cls = charterClassOf(names, cats);
+    if (r.status !== "cancelled") byClass[cls]++;
+    return { ...r, days: CHARTER_DAYS[cls] };
+  });
   const now = new Date();
   return {
     response: responseTarget(rows, now),
-    resolution: resolutionTarget(rows, now),
+    resolution: { ...resolutionTarget(rows, now), byClass },
     network: networkAvailability(outages, f.range.from, f.range.to, now),
     maintenance: quarterlyMaintenance(visits, f.range.from, f.range.to, now),
     outages,

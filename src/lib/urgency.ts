@@ -48,3 +48,29 @@ export function urgencyFor(picked: string[], cats: UrgencyCat[]): { priority: Pr
   }
   return { priority, charterClass };
 }
+
+/**
+ * The Citizen's Charter class of a saved request, from its request types. New requests
+ * store full names ("Data › Recovery"); ones from the old system store the short name
+ * ("Recovery"), which matches any type ending in it (the longest class wins). The
+ * longest class among the types applies; nothing known → Simple.
+ */
+export function charterClassOf(names: string[], cats: { name: string; charterClass: string | null }[]): CharterClass {
+  const byName = new Map<string, CharterClass>();
+  const put = (k: string, c: CharterClass) => {
+    const cur = byName.get(k);
+    if (!cur || C_RANK[c] > C_RANK[cur]) byName.set(k, c);
+  };
+  for (const c of cats) {
+    if (!isCharterClass(c.charterClass)) continue;
+    put(c.name, c.charterClass);
+    const short = c.name.split("›").pop()!.trim();
+    if (short !== c.name) put("~" + short, c.charterClass);
+  }
+  let out: CharterClass = "simple";
+  for (const n of names) {
+    const k = byName.get(n) ?? byName.get("~" + n.trim());
+    if (k && C_RANK[k] > C_RANK[out]) out = k;
+  }
+  return out;
+}

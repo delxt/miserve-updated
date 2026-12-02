@@ -112,3 +112,12 @@ describe("quarterlyMaintenance", () => {
     expect(r.pct).toBeNull();
   });
 });
+
+describe("resolutionTarget with charter time", () => {
+  it("gives complex requests 7 working days", () => {
+    // Thu Dec 3 + 7 working days = Mon Dec 14; resolved Fri Dec 11
+    const rows = [row({ createdAt: m("2026-12-03 10:00"), completedAt: m("2026-12-11 10:00"), days: 7 })];
+    expect(resolutionTarget(rows, m("2026-12-20 10:00")).met).toBe(1);
+    expect(resolutionTarget([{ ...rows[0], days: 3 }], m("2026-12-20 10:00")).missed).toBe(1);
+  });
+});

@@ -1,3 +1,4 @@
+import { charterClassOf } from "./urgency";
 import { describe, expect, it } from "vitest";
 import { charterTime, urgencyFor, type UrgencyCat } from "./urgency";
 
@@ -25,5 +26,25 @@ describe("urgencyFor", () => {
   });
   it("words the charter time", () => {
     expect(charterTime("complex")).toBe("within 7 working days");
+  });
+});
+
+describe("charterClassOf", () => {
+  const cats = [
+    { name: "Data", charterClass: "simple" },
+    { name: "Data › Recovery", charterClass: "complex" },
+    { name: "Hardware › Maintenance", charterClass: "complex" },
+    { name: "Software › Maintenance", charterClass: "highly_technical" },
+    { name: "Website Content", charterClass: "simple" },
+  ];
+  it("uses the full type name", () => expect(charterClassOf(["Data › Recovery"], cats)).toBe("complex"));
+  it("matches old short names, longest class wins", () => {
+    expect(charterClassOf(["Recovery"], cats)).toBe("complex");
+    expect(charterClassOf(["Maintenance"], cats)).toBe("highly_technical");
+  });
+  it("takes the longest class among the types; unknown is simple", () => {
+    expect(charterClassOf(["Website Content", "Recovery"], cats)).toBe("complex");
+    expect(charterClassOf(["Others"], cats)).toBe("simple");
+    expect(charterClassOf([], cats)).toBe("simple");
   });
 });

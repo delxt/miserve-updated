@@ -1,7 +1,8 @@
 /**
  * Office performance targets (OPCR, Output 1: ICT Technical Support and Infrastructure):
  *   1. Respond to ≥80% of tickets within 24 hours from receipt.
- *   2. Resolve ≥85% of reported issues within 3 working days from receipt.
+ *   2. Resolve ≥85% of reported issues within their Citizen's Charter time (Simple 3,
+ *      Complex 7, Highly technical 20 working days, from the request types).
  *   3. Keep ≥98% campus network availability.
  *   4. Conduct preventive maintenance every quarter (4 activities a year, 100%).
  * Pure helpers (no database), unit tested in targets.test.ts.
@@ -12,7 +13,7 @@
 
 export const TARGETS = {
   response: { goal: 80, text: "Respond to at least 80% of ICT service tickets within 24 hours." },
-  resolution: { goal: 85, text: "Resolve at least 85% of reported ICT issues within three working days." },
+  resolution: { goal: 85, text: "Resolve at least 85% of reported ICT issues within three working days (or the Citizen's Charter time of the request type)." },
   network: { goal: 98, text: "Maintain at least 98% campus network availability." },
   maintenance: { goal: 100, text: "Conduct quarterly preventive maintenance.", goalLabel: "4 activities (100%)" },
 } as const;
@@ -40,6 +41,8 @@ export type TargetRow = {
   firstResponseAt: Date | null;
   /** When it was resolved (or closed). */
   completedAt: Date | null;
+  /** Working days allowed to resolve it (Citizen's Charter class); 3 when not given. */
+  days?: number;
 };
 
 export type TargetResult = {
@@ -75,14 +78,14 @@ export function responseTarget(rows: TargetRow[], now: Date): TargetResult {
   return result(met, missed, pending);
 }
 
-/** Target 2: resolved within 3 working days. Cancelled requests are left out. */
+/** Target 2: resolved within its charter time (default 3 working days). Cancelled requests are left out. */
 export function resolutionTarget(rows: TargetRow[], now: Date): TargetResult {
   let met = 0;
   let missed = 0;
   let pending = 0;
   for (const r of rows) {
     if (r.status === "cancelled") continue;
-    const due = addWorkingDays(r.createdAt, 3).getTime();
+    const due = addWorkingDays(r.createdAt, r.days ?? 3).getTime();
     if (r.completedAt) {
       if (r.completedAt.getTime() <= due) met++;
       else missed++;

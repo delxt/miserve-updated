@@ -3,6 +3,7 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { getSignatories, parseReportFilters, performanceTargets, reportCounts, reportQuery, reportRows, technicianOptions } from "@/lib/accomplishment";
 import { TARGETS } from "@/lib/targets";
+import { CHARTER_CLASSES, CHARTER_DAYS, CHARTER_LABELS } from "@/lib/urgency";
 import { describeTypes } from "@/lib/request-types";
 import { STATUS_LABELS, type Status } from "@/lib/workflow";
 import { cn } from "@/lib/utils";
@@ -71,7 +72,7 @@ export default async function PrintReportPage({ searchParams }: PageProps<"/prin
   const verdict = (v: number | null, goal: number) => (v === null ? "No data" : v >= goal ? "Met" : "Not met");
   const targets = [
     [TARGETS.response, perf.response.pct, `${perf.response.met} of ${perf.response.met + perf.response.missed} within 24 hours`],
-    [TARGETS.resolution, perf.resolution.pct, `${perf.resolution.met} of ${perf.resolution.met + perf.resolution.missed} within 3 working days`],
+    [TARGETS.resolution, perf.resolution.pct, `${perf.resolution.met} of ${perf.resolution.met + perf.resolution.missed} within charter time (${CHARTER_CLASSES.filter((c) => perf.resolution.byClass[c]).map((c) => `${CHARTER_LABELS[c]} ${CHARTER_DAYS[c]}d: ${perf.resolution.byClass[c]}`).join(", ")})`],
     [TARGETS.network, perf.network.pct, `${perf.outages.length} outage(s) logged, ${Math.round(perf.network.downMinutes / 6) / 10} h down`],
     [
       TARGETS.maintenance,
