@@ -50,6 +50,8 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+  --color-viz-received: var(--viz-received);
+  --color-viz-done: var(--viz-done);
 
   /* small controls ~6-8px, buttons/inputs/cards 10px, big containers ~18-22px, shell ~26px */
   --radius-sm: calc(var(--radius) * 0.6);
@@ -106,6 +108,9 @@
   --chart-3: var(--brand-purple-400);
   --chart-4: var(--brand-success);
   --chart-5: var(--brand-purple-300);
+  /* Dashboard charts: received vs completed (checked for colour-blind separation and 3:1 contrast). */
+  --viz-received: var(--brand-purple-400);
+  --viz-done: #00a888;
   --radius: 0.625rem;
 }
 

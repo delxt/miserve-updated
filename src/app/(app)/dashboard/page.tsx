@@ -13,7 +13,8 @@ import {
 import { requireUser } from "@/lib/auth";
 import { recentTickets, statusCounts, type TicketScope } from "@/lib/queries";
 import { OPEN_STATUSES, STATUS_LABELS, isStaff, type Status } from "@/lib/workflow";
-import { staffWorkload } from "@/lib/notifications";
+import { requestMovement, staffCompleted } from "@/lib/dashboard-stats";
+import { MovementChart, StaffDoneChart } from "@/components/dashboard-charts";
 import { TakeButton } from "@/components/take-button";
 import { fmtDateTime } from "@/lib/format";
 import { PageHeader } from "@/components/page-header";
@@ -33,34 +34,33 @@ const TILES: { status: Status; icon: React.ElementType; tint: string }[] = [
 ];
 
 const TILE =
-  "rounded-lg bg-card p-5 shadow-[0_8px_30px_-12px_rgba(16,24,40,0.12)] ring-1 ring-black/[0.04] transition-[translate,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-[0_14px_40px_-14px_rgba(16,24,40,0.22)] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none";
+  "rounded-lg bg-card px-3.5 py-3 shadow-[0_8px_30px_-12px_rgba(16,24,40,0.12)] ring-1 ring-black/[0.04] transition-[translate,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-[0_14px_40px_-14px_rgba(16,24,40,0.22)] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none";
 
 function StatGrid({ counts, scope }: { counts: Record<Status, number>; scope: TicketScope }) {
   const open = OPEN_STATUSES.reduce((n, s) => n + counts[s], 0);
   return (
-    <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 sm:gap-3 lg:grid-cols-7">
       <Link
         href={`/requests?scope=${scope}&status=open`}
-        className="col-span-2 rounded-lg bg-linear-to-br from-brand-purple via-brand-purple-500 to-brand-purple-400 p-5 text-white shadow-sm transition-[translate,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+        className="col-span-3 rounded-lg bg-linear-to-br from-brand-purple via-brand-purple-500 to-brand-purple-400 px-3.5 py-3 text-white sm:col-span-1 shadow-sm transition-[translate,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
       >
         <div className="flex items-center justify-between">
-          <p className="text-sm font-medium text-white/80">Open requests</p>
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/15">
-            <InboxIcon className="h-4 w-4" aria-hidden />
+          <p className="text-xs font-medium text-white/85">Open requests</p>
+          <span className="flex size-7 items-center justify-center rounded-md bg-white/15">
+            <InboxIcon className="size-3.5" aria-hidden />
           </span>
         </div>
-        <p className="mt-1 text-3xl font-bold">{open}</p>
-        <p className="mt-1 text-xs text-white/75">Not yet resolved or closed</p>
+        <p className="mt-1 text-2xl font-bold">{open}</p>
       </Link>
       {TILES.map(({ status, icon: Icon, tint }) => (
         <Link key={status} href={`/requests?scope=${scope}&status=${status}`} className={TILE}>
           <div className="flex items-center justify-between">
-            <p className="text-sm font-medium text-muted-foreground">{STATUS_LABELS[status]}</p>
-            <span className={`flex h-9 w-9 items-center justify-center rounded-lg ${tint}`}>
-              <Icon className="h-4 w-4" aria-hidden />
+            <p className="truncate text-xs font-medium text-muted-foreground">{STATUS_LABELS[status]}</p>
+            <span className={`hidden size-7 shrink-0 items-center justify-center rounded-md sm:flex ${tint}`}>
+              <Icon className="size-3.5" aria-hidden />
             </span>
           </div>
-          <p className="mt-1 text-2xl font-bold text-foreground sm:text-3xl">{counts[status]}</p>
+          <p className="mt-1 text-2xl font-bold text-foreground">{counts[status]}</p>
         </Link>
       ))}
     </div>
@@ -151,7 +151,7 @@ export default async function DashboardPage() {
             </Link>
           </Button>
         </PageHeader>
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-4">
           <StatGrid counts={counts} scope="mine" />
           <RecentList
             title="My recent requests"
@@ -165,12 +165,13 @@ export default async function DashboardPage() {
     );
   }
 
-  const [allCounts, mine, unassigned, assigned, team] = await Promise.all([
+  const [allCounts, mine, unassigned, assigned, team, movement] = await Promise.all([
     statusCounts(user, "all"),
     statusCounts(user, "assigned"),
     recentTickets(user, "unassigned"),
     recentTickets(user, "assigned"),
-    staffWorkload(),
+    staffCompleted(),
+    requestMovement(),
   ]);
   const myOpen = OPEN_STATUSES.reduce((n, s) => n + mine[s], 0);
 
@@ -189,43 +190,29 @@ export default async function DashboardPage() {
           </Link>
         </Button>
       </PageHeader>
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-4">
         <StatGrid counts={allCounts} scope="all" />
-        <Card>
-          <CardHeader>
-            <CardTitle>Team workload</CardTitle>
-            <CardDescription>Open requests per MIS staff member. Whoever is free can take the next one.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {team.map((m) => {
-                const free = m.open === 0;
-                return (
-                  <li key={m.id} className="flex items-center gap-3 rounded-lg border border-border px-3 py-2.5">
-                    <span
-                      className={`size-2.5 shrink-0 rounded-full ${free ? "bg-success" : m.open < 5 ? "bg-brand-gold" : "bg-destructive"}`}
-                      aria-hidden
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium">
-                        {m.name}
-                        {m.id === user.id ? " (you)" : ""}
-                      </p>
-                      <p className="truncate text-xs text-muted-foreground">
-                        {m.position ?? (m.role === "admin" ? "Administrator" : "MIS Technician")}
-                      </p>
-                    </div>
-                    <span className="text-right text-xs">
-                      <span className="block text-base font-bold">{m.open}</span>
-                      <span className="text-muted-foreground">{free ? "free" : "open"}</span>
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          </CardContent>
-        </Card>
-        <div className="grid gap-6 xl:grid-cols-2">
+        <div className="grid gap-4 lg:grid-cols-5">
+          <Card className="lg:col-span-3">
+            <CardHeader>
+              <CardTitle>Request movement</CardTitle>
+              <CardDescription>Requests received and completed (resolved or closed).</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <MovementChart weeks={movement.weeks} months={movement.months} />
+            </CardContent>
+          </Card>
+          <Card className="lg:col-span-2">
+            <CardHeader>
+              <CardTitle>Completed by MIS staff</CardTitle>
+              <CardDescription>Requests each person resolved or closed, and what they have open now.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <StaffDoneChart staff={team} me={user.id} />
+            </CardContent>
+          </Card>
+        </div>
+        <div className="grid gap-4 xl:grid-cols-2">
           <RecentList
             title="Waiting for a technician"
             description="Open requests nobody has taken yet."
