@@ -15,7 +15,7 @@ import {
 } from "@/lib/workflow";
 import { fmtDateTime } from "@/lib/format";
 import { PriorityBadge, StatusBadge } from "@/components/status-badge";
-import { ActivityList, AttachmentList } from "@/components/ticket-timeline";
+import { ActivityList, LinkedText, RequestFiles } from "@/components/ticket-timeline";
 import { LegacyFields } from "@/components/legacy-fields";
 import { parseAction } from "@/lib/request-types";
 import { MarkRead } from "@/components/mark-read";
@@ -90,10 +90,10 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/r
               <CardTitle className="text-base">Problem description</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
-              <p className="whitespace-pre-wrap text-sm leading-relaxed">{t.description}</p>
+              <p className="whitespace-pre-wrap break-words text-sm leading-relaxed"><LinkedText text={t.description} /></p>
               <LegacyFields ticket={t} />
-              {files.length > 0 && <Separator />}
-              <AttachmentList files={files} />
+              {files.some((f) => f.eventId == null) && <Separator />}
+              <RequestFiles files={files} />
             </CardContent>
           </Card>
 
@@ -102,7 +102,7 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/r
               <CardTitle className="text-base">Activity</CardTitle>
             </CardHeader>
             <CardContent>
-              <ActivityList events={events} />
+              <ActivityList events={events} files={files} />
               {canComment(user, t) && (
                 <>
                   <Separator className="my-6" />

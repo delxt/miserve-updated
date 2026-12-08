@@ -10,7 +10,7 @@ import { getCurrentUser, requireUser } from "@/lib/auth";
 import type { ActionState } from "@/lib/action-state";
 import { checkTrackingKey, clientIp, rateLimit, trackingKey, trackingUrl } from "@/lib/guest";
 import { PUBLIC_LIMITS, pickFiles, saveFile } from "@/lib/uploads";
-import { ACTIONS, OTHERS } from "@/lib/request-types";
+import { ACTIONS, OTHERS, autoAction } from "@/lib/request-types";
 import { urgencyFor } from "@/lib/urgency";
 import { findNeededDate } from "@/lib/needed-date";
 import {
@@ -74,19 +74,26 @@ async function resolve(form: FormData): Promise<{ t: TicketRow; who: ActingAs } 
   return { t, who: { actor, name: user.fullName, userId: user.id, guest: false } };
 }
 
+/** Action taken that goes with a status change made by MIS (empty when unchanged). */
+function autoActionSet(t: { actionTaken: string | null; status: string }, to: string) {
+  const action = autoAction(t.actionTaken, t.status, to, true);
+  return action ? { actionTaken: action } : {};
+}
+
 function refresh(code: string | null) {
   if (!code) return;
   revalidatePath(`/requests/${code}`);
   revalidatePath(`/track/${code}`);
 }
 
-async function storeFiles(ticketId: number, who: { userId: string | null; name: string }, files: File[]) {
+async function storeFiles(ticketId: number, who: { userId: string | null; name: string }, files: File[], eventId?: number) {
   for (const file of files) {
     const storagePath = await saveFile(ticketId, file);
     await db.insert(attachments).values({
       ticketId,
       uploaderId: who.userId,
       uploaderName: who.name,
+      eventId: eventId ?? null,
       fileName: file.name.slice(0, 200),
       mimeType: file.type,
       size: file.size,
@@ -296,8 +303,8 @@ export async function addComment(_: ActionState, form: FormData): Promise<Action
       body: parsed.data.body || `Attached ${files.length} file(s).`,
       internal,
     })
-    .returning({ at: ticketEvents.createdAt });
-  await storeFiles(t.id, who, files);
+    .returning({ id: ticketEvents.id, at: ticketEvents.createdAt });
+  await storeFiles(t.id, who, files, posted.id);
   const now = new Date();
   const fromRequester = who.guest || who.actor.role === "requester";
   if (fromRequester) {
@@ -331,10 +338,12 @@ export async function changeStatus(_: ActionState, form: FormData): Promise<Acti
   }
 
   const now = new Date();
+  const action = autoAction(t.actionTaken, t.status, to, !who.guest && isStaff(who.actor.role));
   // Re-check the status in the WHERE so two people clicking at once can't both win.
   const updated = await db
     .update(tickets)
     .set({
+      ...(action && { actionTaken: action }),
       status: to,
       updatedAt: now,
       resolvedAt: to === "resolved" ? now : to === "in_progress" ? null : t.resolvedAt,
@@ -383,7 +392,7 @@ export async function assignTicket(_: ActionState, form: FormData): Promise<Acti
   const status = statusAfterAssign(t.status, assigneeId);
   const updated = await db
     .update(tickets)
-    .set({ assignedToId: assigneeId, status, updatedAt: new Date() })
+    .set({ assignedToId: assigneeId, status, updatedAt: new Date(), ...autoActionSet(t, status) })
     .where(and(eq(tickets.id, t.id), eq(tickets.status, t.status)))
     .returning({ id: tickets.id });
   if (!updated.length) return { error: "This request was just changed by someone else. Reload and try again." };
@@ -509,7 +518,7 @@ export async function takeTicket(_: ActionState, form: FormData): Promise<Action
   const status = statusAfterAssign(t.status, user.id);
   const taken = await db
     .update(tickets)
-    .set({ assignedToId: user.id, status, updatedAt: new Date() })
+    .set({ assignedToId: user.id, status, updatedAt: new Date(), ...autoActionSet(t, status) })
     .where(and(eq(tickets.id, t.id), isNull(tickets.assignedToId)))
     .returning({ id: tickets.id });
   if (!taken.length) {
@@ -564,6 +573,7 @@ export async function bulkChangeStatus(ids: number[], status: string, note: stri
       requesterId: tickets.requesterId,
       assignedToId: tickets.assignedToId,
       resolvedAt: tickets.resolvedAt,
+      actionTaken: tickets.actionTaken,
     })
     .from(tickets)
     .where(inArray(tickets.id, list));
@@ -576,9 +586,11 @@ export async function bulkChangeStatus(ids: number[], status: string, note: stri
       skipped++;
       continue;
     }
+    const action = autoAction(t.actionTaken, t.status, to, true);
     const done = await db
       .update(tickets)
       .set({
+        ...(action && { actionTaken: action }),
         status: to,
         updatedAt: now,
         resolvedAt: to === "resolved" ? now : to === "in_progress" ? null : t.resolvedAt,

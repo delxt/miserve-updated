@@ -188,6 +188,8 @@ export const attachments = pgTable(
       .references(() => tickets.id, { onDelete: "cascade" }),
     uploaderId: uuid("uploader_id").references(() => users.id),
     uploaderName: text("uploader_name"),
+    // The message the file was sent with (null = sent with the request itself).
+    eventId: integer("event_id").references(() => ticketEvents.id, { onDelete: "set null" }),
     fileName: text("file_name").notNull(),
     mimeType: text("mime_type").notNull(),
     size: integer("size").notNull(),

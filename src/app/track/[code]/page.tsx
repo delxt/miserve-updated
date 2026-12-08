@@ -8,7 +8,7 @@ import { fmtDateTime } from "@/lib/format";
 import { allowedTransitions, canComment, canRate, type Actor } from "@/lib/workflow";
 import { PublicShell } from "@/components/landing/public-shell";
 import { PriorityBadge, StatusBadge } from "@/components/status-badge";
-import { ActivityList, AttachmentList } from "@/components/ticket-timeline";
+import { ActivityList, LinkedText, RequestFiles } from "@/components/ticket-timeline";
 import { LegacyFields } from "@/components/legacy-fields";
 import { CommentForm, RatingForm, StatusActions } from "@/components/ticket-forms";
 import { Badge } from "@/components/ui/badge";
@@ -99,10 +99,10 @@ export default async function TrackTicketPage({ params, searchParams }: PageProp
                 <CardTitle className="text-base">Your request</CardTitle>
               </CardHeader>
               <CardContent className="flex flex-col gap-4">
-                <p className="text-sm leading-relaxed whitespace-pre-wrap">{t.description}</p>
+                <p className="text-sm leading-relaxed whitespace-pre-wrap break-words"><LinkedText text={t.description} /></p>
                 <LegacyFields ticket={t} />
-                {files.length > 0 && <Separator />}
-                <AttachmentList files={files} trackKey={key} />
+                {files.some((f) => f.eventId == null) && <Separator />}
+                <RequestFiles files={files} trackKey={key} />
               </CardContent>
             </Card>
             <Card>
@@ -110,7 +110,7 @@ export default async function TrackTicketPage({ params, searchParams }: PageProp
                 <CardTitle className="text-base">Updates</CardTitle>
               </CardHeader>
               <CardContent>
-                <ActivityList events={events} />
+                <ActivityList events={events} files={files} trackKey={key} />
                 {canComment(actor, t) && (
                   <>
                     <Separator className="my-6" />

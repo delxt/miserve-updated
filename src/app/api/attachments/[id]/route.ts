@@ -26,7 +26,9 @@ export async function GET(req: Request, ctx: RouteContext<"/api/attachments/[id]
 
   try {
     const data = await readFile(absolutePath(row.file.storagePath));
-    const inline = row.file.mimeType.startsWith("image/") || row.file.mimeType === "application/pdf";
+    // Pictures and PDFs open in the browser. SVG can carry scripts, so it is always downloaded.
+    const inline =
+      (row.file.mimeType.startsWith("image/") && !row.file.mimeType.includes("svg")) || row.file.mimeType === "application/pdf";
     return new Response(data, {
       headers: {
         "Content-Type": row.file.mimeType,

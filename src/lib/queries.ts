@@ -142,10 +142,19 @@ export async function getTicketTimeline(ticketId: number, includeInternal: boole
         mimeType: attachments.mimeType,
         createdAt: attachments.createdAt,
         uploaderName: sql<string>`coalesce(${users.fullName}, ${attachments.uploaderName}, 'Requester')`,
+        eventId: attachments.eventId,
       })
       .from(attachments)
       .leftJoin(users, eq(attachments.uploaderId, users.id))
-      .where(eq(attachments.ticketId, ticketId))
+      .where(
+        and(
+          eq(attachments.ticketId, ticketId),
+          // Files sent with an internal note stay with MIS.
+          includeInternal
+            ? undefined
+            : sql`not exists (select 1 from ${ticketEvents} e where e.id = ${attachments.eventId} and e.internal)`,
+        ),
+      )
       .orderBy(asc(attachments.createdAt)),
   ]);
   return { events, files };

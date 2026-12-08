@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeTypes, isTicked, othersTicked, parseAction, parseTypes, typeColumns, unmatchedTypes } from "./request-types";
+import { autoAction, describeTypes, isTicked, othersTicked, parseAction, parseTypes, typeColumns, unmatchedTypes } from "./request-types";
 
 const cats = [
   { id: 19, name: "Data", parentId: null, sortOrder: 1 },
@@ -59,5 +59,23 @@ describe("parsing", () => {
   it("describes types with the Others text", () => {
     expect(describeTypes('["Network","Others"]', "printer jam")).toEqual(["Network", "Others: printer jam"]);
     expect(describeTypes('["Network"]', "x")).toEqual(["Network", "Others: x"]);
+  });
+});
+
+describe("autoAction", () => {
+  it("follows the work", () => {
+    expect(autoAction(null, "pending", "assigned", true)).toBe("For Evaluation / Review / Diagnosis");
+    expect(autoAction(null, "assigned", "in_progress", true)).toBe("For Evaluation / Review / Diagnosis");
+    expect(autoAction("For Evaluation / Review / Diagnosis", "in_progress", "resolved", true)).toBe("Approved");
+    expect(autoAction("Approved", "resolved", "closed", false)).toBeNull();
+    expect(autoAction(null, "assigned", "cancelled", true)).toBe("Rejected");
+  });
+  it("keeps a staff choice while working; resets on reopen", () => {
+    expect(autoAction("Approved", "assigned", "in_progress", true)).toBeNull();
+    expect(autoAction("Rejected", "in_progress", "resolved", true)).toBeNull();
+    expect(autoAction("Approved", "resolved", "in_progress", true)).toBe("For Evaluation / Review / Diagnosis");
+  });
+  it("a requester cancelling doesn't mark it rejected", () => {
+    expect(autoAction(null, "pending", "cancelled", false)).toBeNull();
   });
 });

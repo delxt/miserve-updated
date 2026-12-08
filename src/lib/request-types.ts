@@ -91,3 +91,24 @@ export function parseAction(v: string | null | undefined): string | null {
   const list = parseTypes(v);
   return list[0] ?? null;
 }
+
+const EVALUATION: ActionTaken = "For Evaluation / Review / Diagnosis";
+const WORKING = ["assigned", "in_progress", "on_hold"];
+const FINISHED = ["resolved", "closed", "cancelled"];
+
+/**
+ * "Action taken" follows the request's progress, so staff don't have to set it by hand:
+ * taken or being worked on → For Evaluation; resolved/closed → Approved; cancelled by
+ * MIS → Rejected. A choice staff made themselves is kept unless the request is reopened.
+ * Returns the new value, or null when nothing should change.
+ */
+export function autoAction(current: string | null | undefined, from: string, to: string, byStaff: boolean): ActionTaken | null {
+  const cur = parseAction(current);
+  if (to === "resolved" || to === "closed") return cur === "Approved" || cur === "Rejected" ? null : "Approved";
+  if (to === "cancelled") return byStaff && cur !== "Rejected" ? "Rejected" : null;
+  if (WORKING.includes(to)) {
+    if (!cur) return EVALUATION;
+    if (FINISHED.includes(from) && cur !== EVALUATION) return EVALUATION;
+  }
+  return null;
+}
